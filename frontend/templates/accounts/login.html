@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="min-height:80vh;display:flex;align-items:center;justify-content:center">
+    <div style="width:100%;max-width:400px">
+
+        <!-- Logo -->
+        <div style="text-align:center;margin-bottom:32px">
+            <div style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;margin:0 auto 16px">
+                <i class="bi bi-folder2-open" style="color:#fff;font-size:24px"></i>
+            </div>
+            <h1 style="font-size:22px;font-weight:700;color:#0f172a;margin-bottom:6px">DMS Pro</h1>
+            <p style="font-size:14px;color:#64748b">ເຂົ້າສູ່ລະບົບຈັດການເອກະສານ</p>
+        </div>
+
+        <!-- Card -->
+        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:32px">
+
+            {% if error %}
+            <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#f87171">
+                <i class="bi bi-exclamation-circle me-2"></i>{{ error }}
+            </div>
+            {% endif %}
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <!-- Username -->
+                <div style="margin-bottom:16px">
+                    <label style="font-size:13px;font-weight:500;color:#374151;margin-bottom:8px;display:block">
+                        ຊື່ຜູ້ໃຊ້
+                    </label>
+                    <div style="position:relative">
+                        <i class="bi bi-person" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#475569"></i>
+                        <input type="text" name="username" class="form-control-dark"
+                               style="padding-left:40px !important;width:100%"
+                               placeholder="ໃສ່ຊື່ຜູ້ໃຊ້..." autocomplete="username">
+                    </div>
+                </div>
+
+                <!-- Password -->
+                <div style="margin-bottom:24px">
+                    <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                        ລະຫັດຜ່ານ
+                    </label>
+                    <div style="position:relative">
+                        <i class="bi bi-lock" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#475569"></i>
+                        <input type="password" name="password" class="form-control-dark"
+                               style="padding-left:40px !important;width:100%"
+                               placeholder="ໃສ່ລະຫັດຜ່ານ..." autocomplete="current-password">
+                    </div>
+                </div>
+
+                <!-- Submit -->
+                <button type="submit" class="btn-primary-custom w-100" style="justify-content:center;padding:12px">
+                    <i class="bi bi-box-arrow-in-right"></i>
+                    ເຂົ້າສູ່ລະບົບ
+                </button>
+            </form>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<!-- Header -->
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px">
+    <div>
+        <h1 class="page-title">
+            <i class="bi bi-folder2-open me-2" style="color:#3b82f6"></i>
+            ເອກະສານທັງໝົດ
+        </h1>
+        <p class="page-subtitle">ຈັດການ ແລະ ຄົ້ນຫາເອກະສານຂອງທ່ານ</p>
+    </div>
+    <a href="/upload/" class="btn-primary-custom">
+        <i class="bi bi-plus-lg"></i> ເພີ່ມເອກະສານ
+    </a>
+</div>
+
+<!-- Search & Filter -->
+<form method="GET" class="mb-4">
+    <div style="display:flex;gap:10px;align-items:center">
+        <div style="position:relative;flex:2">
+            <i class="bi bi-search" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:14px"></i>
+            <input type="text" name="q" class="form-control-dark"
+                   style="padding-left:40px !important;width:100%"
+                   placeholder="ຄົ້ນຫາເອກະສານ..." value="{{ query }}">
+        </div>
+        <div style="flex:1">
+            <select name="category" class="form-select-dark" style="width:100%">
+                <option value="">ທຸກໝວດໝູ່</option>
+                {% for cat in categories %}
+                    <option value="{{ cat.id }}"
+                        {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>
+                        {{ cat.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn-primary-custom" style="white-space:nowrap">
+            <i class="bi bi-search"></i> ຄົ້ນຫາ
+        </button>
+    </div>
+</form>
+
+<!-- Document List -->
+{% for document in documents %}
+<div class="card-dark mb-3">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;gap:16px;align-items:center">
+            <div class="file-icon-box">
+                <i class="bi bi-file-earmark-text" style="color:#3b82f6;font-size:18px"></i>
+            </div>
+            <div>
+                <h5 style="font-size:15px;font-weight:600;color:#0f172a;margin-bottom:4px">
+                    {{ document.title }}
+                </h5>
+                <p style="font-size:13px;color:#64748b;margin-bottom:8px">
+                    {{ document.description|truncatechars:80 }}
+                </p>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    {% if document.category %}
+                        <span class="badge-category">
+                            <i class="bi bi-tag me-1"></i>{{ document.category }}
+                        </span>
+                    {% else %}
+                        <span class="badge-no-category">ບໍ່ມີໝວດໝູ່</span>
+                    {% endif %}
+                    <span style="font-size:12px;color:#94a3b8">
+                        <i class="bi bi-person me-1"></i>{{ document.uploaded_by }}
+                    </span>
+                    <span style="font-size:12px;color:#94a3b8">
+                        <i class="bi bi-calendar3 me-1"></i>{{ document.created_at|date:"d/m/Y" }}
+                    </span>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-shrink:0">
+            <a href="{{ document.file.url }}" class="btn-success-custom">
+                <i class="bi bi-download"></i>
+            </a>
+            <a href="/edit/{{ document.id }}/" class="btn-warning-custom">
+                <i class="bi bi-pencil"></i>
+            </a>
+            <a href="/delete/{{ document.id }}/" class="btn-danger-custom">
+                <i class="bi bi-trash"></i>
+            </a>
+        </div>
+    </div>
+</div>
+{% empty %}
+<div style="text-align:center;padding:60px 20px;background:#fff;border-radius:14px;border:1px solid #e2e8f0">
+    <i class="bi bi-folder-x" style="font-size:48px;color:#cbd5e1"></i>
+    <p style="color:#94a3b8;margin-top:16px;font-size:15px">ຍັງບໍ່ມີເອກະສານ</p>
+    <a href="/upload/" class="btn-primary-custom mt-2">
+        <i class="bi bi-plus-lg"></i> ເພີ່ມເອກະສານທຳອິດ
+    </a>
+</div>
+{% endfor %}
+
+{% endblock %}

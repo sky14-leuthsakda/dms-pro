@@ -1,0 +1,81 @@
+from django.shortcuts import render, redirect
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from documents.models import AuditLog
+from django.contrib.auth.models import User
+from django.contrib.admin.views.decorators import staff_member_required
+
+# function ຊ່ວຍບັນທຶກ log
+def log_action(user, action, request=None, description=''):
+    ip = None
+    if request:
+        ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR'))
+
+        # ສ້າງ recoad ໃຫມ່ໃນຕາຕະລາງ AuditLog
+    AuditLog.objects.create(
+        user=user,
+        action=action,
+        description=description,
+        ip_address=ip
+    )
+
+def user_login(request):
+    if request.method == 'POST':
+        username = request.POST['username']
+        password = request.POST['password']
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            login(request, user)
+
+            # ບັນທຶກວ່າໃຜ login ເວລາໃດ
+            log_action(user, 'login', request, f'{user.username} ເຂົ້າສູ່ລະບົບ')
+            return redirect('document_list')
+        else:
+            return render(request, 'accounts/login.html', {'error': 'ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ'})
+    return render(request, 'accounts/login.html')
+
+def user_logout(request):
+
+    # ບັນທຶກກ່ອນ logout ເພາະຖ້າ logout ແລ້ວຈະບໍ່ຮູ້ວ່າໃຜ
+    log_action(request.user, 'logout', request, f'{request.user.username} ອອກຈາກລະບົບ')
+    logout(request)
+    return redirect('login')
+
+# ສະເພາະ admin ເທົ່ານັ້ນທີ່ເຂົ້າໄດ້
+@staff_member_required
+def user_list(request):
+    # ດຶງ user ທັງໝົດຈາກ database
+    users = User.objects.all().order_by('-date_joined')
+    return render(request, 'accounts/user_list.html', {'users': users})
+
+@staff_member_required
+def user_create(request):
+    if request.method == 'POST':
+        username = request.POST['username']
+        password = request.POST['password']
+        email = request.POST.get('email', '')
+        is_staff = request.POST.get('is_staff', False)
+        
+        # ກວດວ່າ username ຊ້ຳບໍ່
+        if User.objects.filter(username=username).exists():
+            return render(request, 'accounts/user_create.html', {
+                'error': 'ຊື່ຜູ້ໃຊ້ນີ້ມີຢູ່ແລ້ວ'
+            })
+        
+        # ສ້າງ user ໃໝ່
+        user = User.objects.create_user(
+            username=username,
+            password=password,
+            email=email,
+            is_staff=bool(is_staff)
+        )
+        return redirect('user_list')
+    return render(request, 'accounts/user_create.html')
+
+@staff_member_required
+def user_delete(request, pk):
+    user = User.objects.get(id=pk)
+    if request.method == 'POST':
+        user.delete()
+        return redirect('user_list')
+    return render(request, 'accounts/user_confirm_delete.html', {'user': user})

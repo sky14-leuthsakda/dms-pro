@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="max-width:600px;margin:0 auto">
+
+    <!-- Header -->
+    <div style="margin-bottom:32px">
+        <a href="/" style="font-size:13px;color:#475569;text-decoration:none;display:inline-flex;align-items:center;gap:6px;margin-bottom:16px">
+            <i class="bi bi-arrow-left"></i> ກັບໄປໜ້າຫຼັກ
+        </a>
+        <h1 class="page-title">
+            <i class="bi bi-pencil-square me-2" style="color:#f59e0b"></i>
+            ແກ້ໄຂເອກະສານ
+        </h1>
+        <p class="page-subtitle">{{ document.title }}</p>
+    </div>
+
+    <!-- Card -->
+    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:32px">
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <!-- Title -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                    <i class="bi bi-type me-1"></i>ຊື່ເອກະສານ
+                </label>
+                {{ form.title }}
+            </div>
+
+            <!-- Description -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                    <i class="bi bi-text-paragraph me-1"></i>ຄຳອະທິບາຍ
+                </label>
+                {{ form.description }}
+            </div>
+
+            <!-- Category -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                    <i class="bi bi-tag me-1"></i>ໝວດໝູ່
+                </label>
+                {{ form.category }}
+            </div>
+
+            <!-- Current File -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                    <i class="bi bi-paperclip me-1"></i>ໄຟລ໌ປັດຈຸບັນ
+                </label>
+                <div style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:10px">
+                    <i class="bi bi-file-earmark-text" style="color:#818cf8;font-size:18px"></i>
+                    <span style="font-size:13px;color:#a5b4fc">{{ document.file.name }}</span>
+                </div>
+            </div>
+
+            <!-- New File -->
+            <div style="margin-bottom:28px">
+                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                    <i class="bi bi-arrow-repeat me-1"></i>ປ່ຽນໄຟລ໌ໃໝ່ (ຖ້າຕ້ອງການ)
+                </label>
+                <div style="border:2px dashed rgba(99,102,241,0.3);border-radius:12px;padding:20px;text-align:center">
+                    <input type="file" name="file" id="fileInput" style="display:none"
+                           onchange="updateFileName(this)">
+                    <label for="fileInput" class="btn-warning-custom" style="cursor:pointer">
+                        <i class="bi bi-folder2-open"></i> ເລືອກໄຟລ໌ໃໝ່
+                    </label>
+                    <p id="fileName" style="font-size:12px;color:#6366f1;margin-top:10px;margin-bottom:0"></p>
+                </div>
+            </div>
+
+            <!-- Buttons -->
+            <div class="d-flex gap-3">
+                <button type="submit" class="btn-warning-custom" style="flex:1;justify-content:center;padding:12px">
+                    <i class="bi bi-check-lg"></i> ບັນທຶກການແກ້ໄຂ
+                </button>
+                <a href="/" class="btn-danger-custom" style="flex:1;justify-content:center;padding:12px">
+                    <i class="bi bi-x-lg"></i> ຍົກເລີກ
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function updateFileName(input) {
+    const fileName = document.getElementById('fileName');
+    if (input.files && input.files[0]) {
+        fileName.textContent = '✓ ' + input.files[0].name;
+    }
+}
+</script>
+{% endblock %}

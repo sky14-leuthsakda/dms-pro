@@ -1,0 +1,18 @@
+# --- Backend (Python / Django) ---
+backend/venv/
+backend/__pycache__/
+backend/*/__pycache__/
+backend/*/migrations/__pycache__/
+backend/.env
+backend/db.sqlite3
+backend/media/*
+!backend/media/.gitkeep
+
+# --- Frontend ---
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+
+# --- Editor / OS ---
+.vscode/
+.DS_Store

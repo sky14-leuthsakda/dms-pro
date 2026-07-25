@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<!-- Header -->
+<div style="margin-bottom:32px">
+    <h1 class="page-title">
+        <i class="bi bi-grid me-2" style="color:#3b82f6"></i>
+        Dashboard
+    </h1>
+    <p class="page-subtitle">ພາບລວມລະບົບຈັດການເອກະສານ</p>
+</div>
+
+<!-- Stats Cards -->
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:32px">
+
+    <!-- Total Documents -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+                <p style="font-size:13px;color:#64748b;margin-bottom:8px;font-weight:500">ເອກະສານທັງໝົດ</p>
+                <h2 style="font-size:32px;font-weight:700;color:#0f172a;margin:0">{{ total_documents }}</h2>
+            </div>
+            <div style="width:48px;height:48px;border-radius:12px;background:#eff6ff;display:flex;align-items:center;justify-content:center">
+                <i class="bi bi-file-earmark-text" style="color:#3b82f6;font-size:22px"></i>
+            </div>
+        </div>
+        <a href="/" style="font-size:12px;color:#3b82f6;text-decoration:none;margin-top:12px;display:block">
+            ເບິ່ງທັງໝົດ →
+        </a>
+    </div>
+
+    <!-- Total Users -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+                <p style="font-size:13px;color:#64748b;margin-bottom:8px;font-weight:500">ຜູ້ໃຊ້ທັງໝົດ</p>
+                <h2 style="font-size:32px;font-weight:700;color:#0f172a;margin:0">{{ total_users }}</h2>
+            </div>
+            <div style="width:48px;height:48px;border-radius:12px;background:#f0fdf4;display:flex;align-items:center;justify-content:center">
+                <i class="bi bi-people" style="color:#16a34a;font-size:22px"></i>
+            </div>
+        </div>
+        <a href="/users/" style="font-size:12px;color:#16a34a;text-decoration:none;margin-top:12px;display:block">
+            ຈັດການຜູ້ໃຊ້ →
+        </a>
+    </div>
+
+    <!-- Total Categories -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+                <p style="font-size:13px;color:#64748b;margin-bottom:8px;font-weight:500">ໝວດໝູ່ທັງໝົດ</p>
+                <h2 style="font-size:32px;font-weight:700;color:#0f172a;margin:0">{{ total_categories }}</h2>
+            </div>
+            <div style="width:48px;height:48px;border-radius:12px;background:#faf5ff;display:flex;align-items:center;justify-content:center">
+                <i class="bi bi-tag" style="color:#9333ea;font-size:22px"></i>
+            </div>
+        </div>
+        <a href="/admin/documents/category/" style="font-size:12px;color:#9333ea;text-decoration:none;margin-top:12px;display:block">
+            ຈັດການໝວດໝູ່ →
+        </a>
+    </div>
+</div>
+
+<!-- Bottom Section -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+
+    <!-- Recent Documents -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
+        <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
+            <i class="bi bi-clock-history me-2" style="color:#3b82f6"></i>
+            ເອກະສານລ່າສຸດ
+        </h3>
+        {% for doc in recent_documents %}
+        <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9">
+            <div style="width:34px;height:34px;border-radius:8px;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                <i class="bi bi-file-earmark-text" style="color:#3b82f6;font-size:14px"></i>
+            </div>
+            <div style="flex:1;min-width:0">
+                <p style="font-size:13px;font-weight:500;color:#0f172a;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                    {{ doc.title }}
+                </p>
+                <p style="font-size:11px;color:#94a3b8;margin:0">
+                    {{ doc.created_at|date:"d/m/Y" }}
+                </p>
+            </div>
+        </div>
+        {% empty %}
+        <p style="font-size:13px;color:#94a3b8;text-align:center;padding:20px 0">ຍັງບໍ່ມີເອກະສານ</p>
+        {% endfor %}
+    </div>
+
+    <!-- Recent Audit Logs -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
+        <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
+            <i class="bi bi-activity me-2" style="color:#3b82f6"></i>
+            ກິດຈະກຳລ່າສຸດ
+        </h3>
+        {% for log in recent_logs %}
+        <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9">
+            <div style="width:34px;height:34px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+                {% if log.action == 'upload' %}background:#f0fdf4{% elif log.action == 'delete' %}background:#fff1f2{% elif log.action == 'login' %}background:#eff6ff{% else %}background:#fffbeb{% endif %}">
+                <i class="bi 
+                    {% if log.action == 'upload' %}bi-upload{% elif log.action == 'delete' %}bi-trash{% elif log.action == 'login' %}bi-box-arrow-in-right{% else %}bi-pencil{% endif %}"
+                   style="font-size:14px;
+                    {% if log.action == 'upload' %}color:#16a34a{% elif log.action == 'delete' %}color:#e11d48{% elif log.action == 'login' %}color:#3b82f6{% else %}color:#d97706{% endif %}">
+                </i>
+            </div>
+            <div style="flex:1;min-width:0">
+                <p style="font-size:13px;font-weight:500;color:#0f172a;margin:0">
+                    {{ log.user }} — {{ log.get_action_display }}
+                </p>
+                <p style="font-size:11px;color:#94a3b8;margin:0">
+                    {{ log.created_at|date:"d/m/Y H:i" }}
+                </p>
+            </div>
+        </div>
+        {% empty %}
+        <p style="font-size:13px;color:#94a3b8;text-align:center;padding:20px 0">ຍັງບໍ່ມີກິດຈະກຳ</p>
+        {% endfor %}
+    </div>
+
+</div>
+
+<!-- Category Stats -->
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;margin-top:16px">
+    <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
+        <i class="bi bi-bar-chart me-2" style="color:#3b82f6"></i>
+        ເອກະສານແຕ່ລະໝວດໝູ່
+    </h3>
+    {% for stat in category_stats %}
+    <div style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-size:13px;color:#374151;font-weight:500">{{ stat.name }}</span>
+            <span style="font-size:13px;color:#64748b">{{ stat.count }} ເອກະສານ</span>
+        </div>
+        <div style="background:#f1f5f9;border-radius:4px;height:8px;overflow:hidden">
+            <div style="height:100%;background:linear-gradient(90deg,#3b82f6,#818cf8);border-radius:4px;
+                width:{% if total_documents > 0 %}{% widthratio stat.count total_documents 100 %}%{% else %}0%{% endif %}">
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <p style="font-size:13px;color:#94a3b8;text-align:center;padding:20px 0">ຍັງບໍ່ມີໝວດໝູ່</p>
+    {% endfor %}
+</div>
+
+{% endblock %}

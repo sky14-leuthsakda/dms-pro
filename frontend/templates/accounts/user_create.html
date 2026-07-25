@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="max-width:500px;margin:0 auto">
+
+    <!-- Header -->
+    <div style="margin-bottom:32px">
+        <a href="/users/" style="font-size:13px;color:#64748b;text-decoration:none;display:inline-flex;align-items:center;gap:6px;margin-bottom:16px">
+            <i class="bi bi-arrow-left"></i> ກັບໄປລາຍຊື່ຜູ້ໃຊ້
+        </a>
+        <h1 class="page-title">
+            <i class="bi bi-person-plus me-2" style="color:#3b82f6"></i>
+            ເພີ່ມຜູ້ໃຊ້ໃໝ່
+        </h1>
+        <p class="page-subtitle">ສ້າງບັນຊີຜູ້ໃຊ້ໃໝ່ໃນລະບົບ</p>
+    </div>
+
+    <!-- Card -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:32px">
+
+        {% if error %}
+        <div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#e11d48">
+            <i class="bi bi-exclamation-circle me-2"></i>{{ error }}
+        </div>
+        {% endif %}
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <!-- Username -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#374151;margin-bottom:8px;display:block">
+                    <i class="bi bi-person me-1"></i>ຊື່ຜູ້ໃຊ້
+                </label>
+                <input type="text" name="username" class="form-control-dark"
+                       style="width:100%" placeholder="ໃສ່ຊື່ຜູ້ໃຊ້...">
+            </div>
+
+            <!-- Email -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#374151;margin-bottom:8px;display:block">
+                    <i class="bi bi-envelope me-1"></i>Email
+                </label>
+                <input type="email" name="email" class="form-control-dark"
+                       style="width:100%" placeholder="ໃສ່ email...">
+            </div>
+
+            <!-- Password -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#374151;margin-bottom:8px;display:block">
+                    <i class="bi bi-lock me-1"></i>ລະຫັດຜ່ານ
+                </label>
+                <input type="password" name="password" class="form-control-dark"
+                       style="width:100%" placeholder="ໃສ່ລະຫັດຜ່ານ...">
+            </div>
+
+            <!-- Role -->
+            <div style="margin-bottom:28px">
+                <label style="font-size:13px;font-weight:500;color:#374151;margin-bottom:8px;display:block">
+                    <i class="bi bi-shield me-1"></i>ສິດການໃຊ້ງານ
+                </label>
+                <div style="display:flex;align-items:center;gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px">
+                    <input type="checkbox" name="is_staff" id="is_staff"
+                           style="width:16px;height:16px;accent-color:#3b82f6">
+                    <label for="is_staff" style="font-size:13px;color:#374151;cursor:pointer;margin:0">
+                        ໃຫ້ສິດ Staff (ເຂົ້າ Admin Panel ໄດ້)
+                    </label>
+                </div>
+            </div>
+
+            <!-- Submit -->
+            <button type="submit" class="btn-primary-custom w-100"
+                    style="justify-content:center;padding:12px">
+                <i class="bi bi-person-check"></i> ສ້າງຜູ້ໃຊ້
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

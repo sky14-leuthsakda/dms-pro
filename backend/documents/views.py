@@ -1,0 +1,118 @@
+from django.shortcuts import render, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from .models import Document, AuditLog, Category
+from .forms import DocumentForm
+
+# function ຊ່ວຍບັນທຶກ AuditLog ທຸກຄັ້ງທີ່ມີການກະທຳ
+def log_action(user, action, document=None, request=None, description=''):
+    # ດຶງ IP address ຂອງຜູ້ໃຊ້
+    ip = None
+    if request:
+        ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR'))
+    # ສ້າງ record ໃໝ່ໃນຕາຕະລາງ AuditLog
+    AuditLog.objects.create(
+        user=user,
+        action=action,
+        document=document,
+        description=description,
+        ip_address=ip
+    )
+
+@login_required(login_url='/login/')
+def document_list(request):
+    # ດຶງຄຳຄົ້ນຫາຈາກ URL ຖ້າບໍ່ມີໃຫ້ເປັນຄ່າຫວ່າງ
+    query = request.GET.get('q', '')
+    # ດຶງ category ທີ່ເລືອກຈາກ URL ຖ້າບໍ່ມີໃຫ້ເປັນຄ່າຫວ່າງ
+    category_id = request.GET.get('category', '')
+    # ດຶງ category ທັງໝົດສຳລັບສະແດງໃນ dropdown
+    categories = Category.objects.all()
+    # ດຶງເອກະສານທັງໝົດກ່ອນ
+    documents = Document.objects.all()
+    # ຖ້າມີຄຳຄົ້ນຫາ ໃຫ້ filter ຕາມຊື່
+    if query:
+        documents = documents.filter(title__icontains=query)
+    # ຖ້າເລືອກ category ໃຫ້ filter ຕາມ category
+    if category_id:
+        documents = documents.filter(category__id=category_id)
+    return render(request, 'documents/document_list.html', {
+        'documents': documents,
+        'query': query,
+        'categories': categories,
+        'selected_category': category_id,
+    })
+
+@login_required(login_url='/login/')
+def document_upload(request):
+    if request.method == 'POST':
+        form = DocumentForm(request.POST, request.FILES)
+        if form.is_valid():
+            document = form.save(commit=False)
+            document.uploaded_by = request.user
+            document.save()
+            # ບັນທຶກວ່າໃຜ upload ເອກະສານໃດ
+            log_action(request.user, 'upload', document, request,
+                      f'ອັບໂຫຼດເອກະສານ: {document.title}')
+            return redirect('document_list')
+    else:
+        form = DocumentForm()
+    return render(request, 'documents/document_upload.html', {'form': form})
+
+@login_required(login_url='/login/')
+def document_edit(request, pk):
+    document = Document.objects.get(id=pk)
+    if request.method == 'POST':
+        form = DocumentForm(request.POST, request.FILES, instance=document)
+        if form.is_valid():
+            form.save()
+            # ບັນທຶກວ່າໃຜ ແກ້ໄຂ ເອກະສານໃດ
+            log_action(request.user, 'edit', document, request,
+                      f'ແກ້ໄຂເອກະສານ: {document.title}')
+            return redirect('document_list')
+    else:
+        form = DocumentForm(instance=document)
+    return render(request, 'documents/document_edit.html', {
+        'form': form,
+        'document': document
+    })
+
+@login_required(login_url='/login/')
+def document_delete(request, pk):
+    document = Document.objects.get(id=pk)
+    if request.method == 'POST':
+        # ບັນທຶກກ່ອນລົບ ເພາະຖ້າລົບແລ້ວຈະບໍ່ມີຂໍ້ມູນ
+        log_action(request.user, 'delete', None, request,
+                  f'ລົບເອກະສານ: {document.title}')
+        document.delete()
+        return redirect('document_list')
+    return render(request, 'documents/document_confirm_delete.html', {'document': document})
+
+@login_required(login_url='/login/')
+def dashboard(request):
+    # ນັບຈຳນວນທັງໝົດ
+    total_documents = Document.objects.count()
+    total_users = User.objects.count()
+    total_categories = Category.objects.count()
+    # ເອກະສານ 5 ອັນລ່າສຸດ
+    recent_documents = Document.objects.order_by('-created_at')[:5]
+    # ກິດຈະກຳ 5 ອັນລ່າສຸດ
+    recent_logs = AuditLog.objects.order_by('-created_at')[:5]
+    # ນັບເອກະສານແຕ່ລະ category
+    categories = Category.objects.all()
+    category_stats = []
+    for cat in categories:
+        count = Document.objects.filter(category=cat).count()
+        category_stats.append({'name': cat.name, 'count': count})
+    return render(request, 'documents/dashboard.html', {
+        'total_documents': total_documents,
+        'total_users': total_users,
+        'total_categories': total_categories,
+        'recent_documents': recent_documents,
+        'recent_logs': recent_logs,
+        'category_stats': category_stats,
+    })
+@login_required(login_url='/login/')
+def audit_log_list(request):
+    # ດຶງ log ທັງໝົດ ຮຽງຈາກໃໝ່ໄປເກົ່າ
+    logs = AuditLog.objects.all().order_by('-created_at')
+    return render(request, 'documents/audit_log.html', {'logs': logs})

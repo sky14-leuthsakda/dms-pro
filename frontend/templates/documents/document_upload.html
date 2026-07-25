@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="max-width:600px;margin:0 auto">
+
+    <!-- Header -->
+    <div style="margin-bottom:32px">
+        <a href="/" style="font-size:13px;color:#475569;text-decoration:none;display:inline-flex;align-items:center;gap:6px;margin-bottom:16px">
+            <i class="bi bi-arrow-left"></i> ກັບໄປໜ້າຫຼັກ
+        </a>
+        <h1 class="page-title">
+            <i class="bi bi-cloud-upload me-2" style="color:#6366f1"></i>
+            ອັບໂຫຼດເອກະສານ
+        </h1>
+        <p class="page-subtitle">ເພີ່ມເອກະສານໃໝ່ເຂົ້າໃນລະບົບ</p>
+    </div>
+
+    <!-- Card -->
+    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:32px">
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <!-- Title -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                    <i class="bi bi-type me-1"></i>ຊື່ເອກະສານ
+                </label>
+                <input type="text" name="title" class="form-control-dark" style="width:100%"
+                       placeholder="ໃສ່ຊື່ເອກະສານ...">
+            </div>
+
+            <!-- Description -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                    <i class="bi bi-text-paragraph me-1"></i>ຄຳອະທິບາຍ
+                </label>
+                <textarea name="description" class="form-control-dark" style="width:100%;height:100px;resize:vertical"
+                          placeholder="ໃສ່ຄຳອະທິບາຍ..."></textarea>
+            </div>
+
+            <!-- Category -->
+            <div style="margin-bottom:20px">
+                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                    <i class="bi bi-tag me-1"></i>ໝວດໝູ່
+                </label>
+                <select name="category" class="form-select-dark" style="width:100%">
+                    <option value="">-- ເລືອກໝວດໝູ່ --</option>
+                    {% for cat in form.category.field.queryset %}
+                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- File Upload -->
+            <div style="margin-bottom:28px">
+                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
+                    <i class="bi bi-paperclip me-1"></i>ໄຟລ໌
+                </label>
+                <div style="border:2px dashed rgba(99,102,241,0.3);border-radius:12px;padding:24px;text-align:center;transition:all 0.2s"
+                     onmouseover="this.style.borderColor='rgba(99,102,241,0.6)'"
+                     onmouseout="this.style.borderColor='rgba(99,102,241,0.3)'">
+                    <i class="bi bi-cloud-arrow-up" style="font-size:32px;color:#4338ca;display:block;margin-bottom:8px"></i>
+                    <p style="font-size:13px;color:#475569;margin-bottom:12px">ລາກໄຟລ໌ມາວາງ ຫຼື ກົດເລືອກ</p>
+                    <input type="file" name="file" id="fileInput" style="display:none"
+                           onchange="updateFileName(this)">
+                    <label for="fileInput" class="btn-primary-custom" style="cursor:pointer">
+                        <i class="bi bi-folder2-open"></i> ເລືອກໄຟລ໌
+                    </label>
+                    <p id="fileName" style="font-size:12px;color:#6366f1;margin-top:10px;margin-bottom:0"></p>
+                </div>
+            </div>
+
+            <!-- Submit -->
+            <button type="submit" class="btn-primary-custom w-100" style="justify-content:center;padding:12px">
+                <i class="bi bi-cloud-upload"></i> ອັບໂຫຼດເອກະສານ
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+function updateFileName(input) {
+    const fileName = document.getElementById('fileName');
+    if (input.files && input.files[0]) {
+        fileName.textContent = '✓ ' + input.files[0].name;
+    }
+}
+</script>
+{% endblock %}
