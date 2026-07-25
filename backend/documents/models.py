@@ -1,7 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
 import os
-from django.utils.text import slugify 
+from django.utils.text import slugify
+from .validators import validate_file_size, validate_file_extension
 
 class Category(models.Model):
     name = models.CharField(max_length=100)
@@ -17,7 +18,10 @@ class Category(models.Model):
 class Document(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
-    file = models.FileField(upload_to='documents/')
+    file = models.FileField(
+        upload_to='documents/',
+        validators=[validate_file_size, validate_file_extension]
+    )
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True)
     uploaded_by = models.ForeignKey(User, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)

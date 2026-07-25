@@ -20,6 +20,24 @@
         <form method="POST" enctype="multipart/form-data">
             {% csrf_token %}
 
+            <!-- ສະແດງ Error ຖ້າມີ -->
+            {% if form.errors %}
+            <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);border-radius:12px;padding:16px;margin-bottom:20px">
+                {% for field in form %}
+                    {% for error in field.errors %}
+                        <p style="color:#ef4444;font-size:13px;margin:0 0 4px 0">
+                            <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+                        </p>
+                    {% endfor %}
+                {% endfor %}
+                {% for error in form.non_field_errors %}
+                    <p style="color:#ef4444;font-size:13px;margin:0 0 4px 0">
+                        <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+                    </p>
+                {% endfor %}
+            </div>
+            {% endif %}
+
             <!-- Title -->
             <div style="margin-bottom:20px">
                 <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
