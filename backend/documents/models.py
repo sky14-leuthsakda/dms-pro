@@ -32,6 +32,14 @@ class Document(models.Model):
 
     def filename(self):
         return os.path.basename(self.file.name)
+
+    def file_extension(self):
+        """ດຶງນາມສະກຸນໄຟລ໌ ເປັນຕົວພິມນ້ອຍ ເຊັ່ນ '.pdf'"""
+        return os.path.splitext(self.file.name)[1].lower()
+
+    def is_previewable(self):
+        """ກວດວ່າໄຟລ໌ນີ້ preview ໄດ້ໃນ browser ບໍ (pdf/ຮູບພາບ)"""
+        return self.file_extension() in ['.pdf', '.jpg', '.jpeg', '.png']
     
 class AuditLog(models.Model):
     # ປະເພດການກະທຳທີ່ອະນຸຍາດ
