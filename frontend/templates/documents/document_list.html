@@ -97,4 +97,29 @@
 </div>
 {% endfor %}
 
+<!-- Pagination Controls -->
+ {%if documents.has_other_pages %}
+ <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:24px">
+
+    {% if documents.has_previous %}
+        <a href="?page={{ documents.previous_page_number }}&q={{ query }}&category={{ selected_category }}"
+           class="btn-secondary-custom" style="padding:6px 14px">
+            <i class="bi bi-chevron-left"></i> ກ່ອນໜ້າ
+        </a>
+    {% endif %}
+
+    <span style="font-size:13px;color:#64748b;padding:0 12px">
+        ໜ້າ {{ documents.number }} / {{ documents.paginator.num_pages }}
+    </span>
+
+     {% if documents.has_next %}
+        <a href="?page={{ documents.next_page_number }}&q={{ query }}&category={{ selected_category }}"
+           class="btn-secondary-custom" style="padding:6px 14px">
+            ຕໍ່ໄປ <i class="bi bi-chevron-right"></i>
+        </a>
+    {% endif %}
+
+</div>
+{% endif %}
+
 {% endblock %}

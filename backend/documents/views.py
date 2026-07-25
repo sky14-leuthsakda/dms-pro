@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.core.paginator import Paginator
 from .models import Document, AuditLog, Category
 from .forms import DocumentForm
 
@@ -35,8 +36,14 @@ def document_list(request):
     # ຖ້າເລືອກ category ໃຫ້ filter ຕາມ category
     if category_id:
         documents = documents.filter(category__id=category_id)
+
+    # ---- Pagination: ແບ່ງຫນ້າ ຫນ້າລະ 10 ລາຍການ ----
+    paginator = Paginator(documents, 10)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
     return render(request, 'documents/document_list.html', {
-        'documents': documents,
+        'documents': page_obj,
         'query': query,
         'categories': categories,
         'selected_category': category_id,
