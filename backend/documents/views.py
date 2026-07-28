@@ -2,8 +2,25 @@ from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
+from django.contrib import messages
 from .models import Document, AuditLog, Category
 from .forms import DocumentForm
+
+def can_edit_document(user, document):
+    """ກວດວ່າ user ນີ້ມີສິດແກ້ໄຂ/ລົບ document ນີ້ບໍ່"""
+
+    if user.is_staff:
+        return True
+    
+    if user.groups.filter(name="Editor").exists() and document.uploaded_by == user:
+        return True
+    
+    return False
+
+def can_upload(user):
+    """ກວດວ່າ user ນີ້ມີສິດອັບໂຫລດເອກະສານໃຫມ່ບໍ່ (Viewer ບໍ່ໄດ້)"""
+
+    return user.is_staff or user.groups.filter(name="Editor").exists()
 
 # function ຊ່ວຍບັນທຶກ AuditLog ທຸກຄັ້ງທີ່ມີການກະທຳ
 def log_action(user, action, document=None, request=None, description=''):
@@ -47,10 +64,15 @@ def document_list(request):
         'query': query,
         'categories': categories,
         'selected_category': category_id,
+        'can_upload': can_upload(request.user),
     })
 
 @login_required(login_url='/login/')
 def document_upload(request):
+    if not can_upload(request.user):
+        messages.error(request, 'ທ່ານບໍ່ມີສິດອັບໂຫລດເອກະສານ (ຕ້ອງເປັນ Editor ຫລື Admin)')
+        return redirect('document_list')
+    
     if request.method == 'POST':
         form = DocumentForm(request.POST, request.FILES)
         if form.is_valid():
@@ -68,8 +90,14 @@ def document_upload(request):
 @login_required(login_url='/login/')
 def document_edit(request, pk):
     document = Document.objects.get(id=pk)
+
+    if not can_edit_document(request.user, document):
+        messages.error(request, 'ທ່ານບໍ່ມີສິດແກ້ໄຂເອກະສານນີ້')
+        return redirect('document_list')
+    
     if request.method == 'POST':
         form = DocumentForm(request.POST, request.FILES, instance=document)
+
         if form.is_valid():
             form.save()
             # ບັນທຶກວ່າໃຜ ແກ້ໄຂ ເອກະສານໃດ
@@ -86,12 +114,17 @@ def document_edit(request, pk):
 @login_required(login_url='/login/')
 def document_delete(request, pk):
     document = Document.objects.get(id=pk)
+    if not can_edit_document(request.user, document):
+        messages.error(request, 'ທ່ານບໍ່ມີສິດລົບເອກະສານນີ້')
+        return redirect('document_list')
+    
     if request.method == 'POST':
         # ບັນທຶກກ່ອນລົບ ເພາະຖ້າລົບແລ້ວຈະບໍ່ມີຂໍ້ມູນ
         log_action(request.user, 'delete', None, request,
                   f'ລົບເອກະສານ: {document.title}')
         document.delete()
         return redirect('document_list')
+    
     return render(request, 'documents/document_confirm_delete.html', {'document': document})
 
 @login_required(login_url='/login/')

@@ -11,9 +11,13 @@
         </h1>
         <p class="page-subtitle">ຈັດການ ແລະ ຄົ້ນຫາເອກະສານຂອງທ່ານ</p>
     </div>
+
+    {% if can_upload %}
     <a href="/upload/" class="btn-primary-custom">
         <i class="bi bi-plus-lg"></i> ເພີ່ມເອກະສານ
     </a>
+    {% endif %}
+
 </div>
 
 <!-- Search & Filter -->
@@ -84,12 +88,15 @@
             <a href="{{ document.file.url }}" class="btn-success-custom">
                 <i class="bi bi-download"></i>
             </a>
+            
+            {% if request.user.is_staff or document.uploaded_by == request.user %}
             <a href="/edit/{{ document.id }}/" class="btn-warning-custom">
                 <i class="bi bi-pencil"></i>
             </a>
             <a href="/delete/{{ document.id }}/" class="btn-danger-custom">
                 <i class="bi bi-trash"></i>
             </a>
+            {% endif %}
         </div>
     </div>
 </div>

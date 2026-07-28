@@ -126,6 +126,26 @@
     }
     .btn-danger-custom:hover { background: #ffe4e6; color: #e11d48; }
 
+    .btn-secondary-custom {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 13px;
+        color: #475569;
+        transition: all 0.2s;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+    }
+    .btn-secondary-custom:hover {
+        background: #eef2ff;
+        color: #4338ca;
+        border-color: #c7d2fe;
+    }
+
     /* Form inputs */
     .form-control-dark, .form-select-dark {
         background: #f8fafc !important;
@@ -221,6 +241,16 @@
     </nav>
 
     <div class="main-container">
+        {% if messages %}
+            {% for message in messages %}
+            <div style="background:{% if message.tags == 'error' %}rgba (239,68,68,0.1){% else %}rgba(34,197,94,0.1){% endif %}; border:1px solid {% if message.tags == 'error' %}rgba(239,68,68,0.4){% else %}rgba(34,197,94,0.4){% endif %}; border-redius:12px;padding:14px 18px;margin-bottom:20px;
+            color:{% if message.tags == 'error' %}#ef4444{% else %}#16a34a{% endif %}; font-size:14px">
+                <i class="bi bi-{% if message.tags == 'error' %}exclamation-triangle{% else %}check-circle{% endif %} me-1"></i>
+                {{ message }}
+            </div>
+            {% endfor %}
+        {% endif %}
+        
         {% block content %}
         {% endblock %}
     </div>
