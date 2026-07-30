@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="max-width:500px;margin:0 auto">
+
+    <div style="margin-bottom:32px;text-align:center">
+        <h1 class="page-title">
+            <i class="bi bi-shield-check me-2" style="color:#6366f1"></i>
+            ຕັ້ງຄ່າ 2FA
+        </h1>
+        <p class="page-subtitle">Scan QR code ດ້ວຍແອັບ Google Authenticator</p>
+    </div>
+
+    <div class="card-dark" style="padding:28px;text-align:center">
+
+        {% if error %}
+        <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);border-radius:12px;padding:14px;margin-bottom:20px">
+            <p style="color:#ef4444;font-size:13px;margin:0">
+                <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+            </p>
+        </div>
+        {% endif %}
+
+        <p style="font-size:13px;color:#64748b;margin-bottom:16px">
+            1. ເປີດແອັບ Google Authenticator (ຫຼື Authy) ໃນມືຖື<br>
+            2. ກົດ "+" ແລ້ວເລືອກ "Scan QR code"<br>
+            3. Scan ຮູບຂ້າງລຸ່ມນີ້
+        </p>
+
+        <img src="data:image/png;base64,{{ qr_code }}"
+             style="width:220px;height:220px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:20px">
+
+        <form method="POST">
+            {% csrf_token %}
+            <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block;text-align:left">
+                <i class="bi bi-key me-1"></i>ໃສ່ລະຫັດ 6 ຫຼັກ ຈາກແອັບ ເພື່ອຢືນຢັນ
+            </label>
+            <input type="text" name="code" maxlength="6" class="form-control-dark"
+                   style="width:100%;text-align:center;font-size:20px;letter-spacing:8px;margin-bottom:16px"
+                   placeholder="000000" autocomplete="off">
+            <button type="submit" class="btn-primary-custom w-100" style="justify-content:center;padding:12px">
+                <i class="bi bi-check-lg"></i> ຢືນຢັນ ແລະ ເປີດໃຊ້
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

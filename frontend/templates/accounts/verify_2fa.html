@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="max-width:400px;margin:60px auto 0">
+
+    <div style="text-align:center;margin-bottom:32px">
+        <div style="width:64px;height:64px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px">
+            <i class="bi bi-shield-lock" style="color:#fff;font-size:28px"></i>
+        </div>
+        <h1 class="page-title">ຢືນຢັນຕົວຕົນ</h1>
+        <p class="page-subtitle">ໃສ່ລະຫັດ 6 ຫຼັກ ຈາກແອັບ Authenticator</p>
+    </div>
+
+    <div class="card-dark" style="padding:28px">
+        {% if error %}
+        <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);border-radius:12px;padding:14px;margin-bottom:20px">
+            <p style="color:#ef4444;font-size:13px;margin:0">
+                <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
+            </p>
+        </div>
+        {% endif %}
+
+        <form method="POST">
+            {% csrf_token %}
+            <input type="text" name="code" maxlength="6" class="form-control-dark"
+                   style="width:100%;text-align:center;font-size:24px;letter-spacing:10px;margin-bottom:20px"
+                   placeholder="000000" autocomplete="off" autofocus>
+            <button type="submit" class="btn-primary-custom w-100" style="justify-content:center;padding:12px">
+                <i class="bi bi-check-lg"></i> ຢືນຢັນ
+            </button>
+        </form>
+    </div>
+
+    <p style="text-align:center;font-size:12px;color:#94a3b8;margin-top:16px">
+        <a href="/login/" style="color:#6366f1;text-decoration:none">← ກັບໄປໜ້າ login</a>
+    </p>
+</div>
+{% endblock %}

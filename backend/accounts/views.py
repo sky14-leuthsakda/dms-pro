@@ -2,9 +2,14 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
+import pyotp
+import qrcode
+import io
+import base64
 from documents.models import AuditLog
 from django.contrib.auth.models import User
 from django.contrib.admin.views.decorators import staff_member_required
+from .models import UserTwoFactor
 
 # ---- ຕັ້ງຄ່າ Rate Limiting ----
 MAX_LOGIN_ATTEMPTS = 5
@@ -42,6 +47,12 @@ def user_login(request):
             # login ສຳເລັດ - ລ້າງຈຳນວນຄັ້ງທີ່ຜິດອອກ
             attempts_key = f'login_attempts_{username}'
             cache.delete(attempts_key)
+
+            # ---- ຖ້າ user ນີ້ເປີດ 2FA ໄວ້ ບໍ່ login ທັນທີ, ໃຫ້ໄປຢືນຢັນ code ກ່ອນ ----
+            two_factor = UserTwoFactor.objects.filter(user=user, is_enabled=True).first()
+            if two_factor:
+                request.session['pre_2fa_user_id'] = user.id
+                return redirect('verify_2fa')
 
             login(request, user)
             # ບັນທຶກວ່າໃຜ login ເວລາໃດ
@@ -111,3 +122,84 @@ def user_delete(request, pk):
         user.delete()
         return redirect('user_list')
     return render(request, 'accounts/user_confirm_delete.html', {'user': user})
+
+@login_required(login_url='/login/')
+def profile(request):
+    """ໜ້າໂປຣໄຟລ໌ — ສະແດງສະຖານະ 2FA ແລະ ປຸ່ມເປີດ/ປິດ"""
+    two_factor = UserTwoFactor.objects.filter(user=request.user).first()
+    is_2fa_enabled = two_factor.is_enabled if two_factor else False
+
+    return render(request, 'accounts/profile.html', {
+        'is_2fa_enabled': is_2fa_enabled,
+    })
+
+@login_required(login_url='/login/')
+def setup_2fa(request):
+    """ໜ້າຕັ້ງຄ່າເປີດໃຊ້ 2FA — ສະແດງ QR code ໃຫ້ scan"""
+    two_factor, created = UserTwoFactor.objects.get_or_create(
+        user=request.user,
+        defaults={'secret_key': pyotp.random_base32()}
+    )
+
+    # ຖ້າເປີດຢູ່ແລ້ວ ບໍ່ຕ້ອງ setup ຊ້ຳ
+    if two_factor.is_enabled:
+        return redirect('profile')
+
+    if request.method == 'POST':
+        code = request.POST.get('code', '')
+        if two_factor.verify_code(code):
+            two_factor.is_enabled = True
+            two_factor.save()
+            return redirect('profile')
+        else:
+            error = 'ລະຫັດບໍ່ຖືກຕ້ອງ ກະລຸນາລອງໃໝ່'
+            return render(request, 'accounts/setup_2fa.html', {
+                'error': error,
+                'qr_code': generate_qr_base64(two_factor.get_totp_uri())
+            })
+
+    return render(request, 'accounts/setup_2fa.html', {
+        'qr_code': generate_qr_base64(two_factor.get_totp_uri())
+    })
+
+
+def generate_qr_base64(uri):
+    """ແປງ TOTP URI ໃຫ້ເປັນຮູບ QR code, ຄືນຄ່າເປັນ base64 string (ໃສ່ໃນ HTML ໄດ້ໂດຍກົງ)"""
+    img = qrcode.make(uri)
+    buffer = io.BytesIO()
+    img.save(buffer, format='PNG')
+    return base64.b64encode(buffer.getvalue()).decode()
+
+
+@login_required(login_url='/login/')
+def disable_2fa(request):
+    """ປິດການໃຊ້ 2FA"""
+    if request.method == 'POST':
+        UserTwoFactor.objects.filter(user=request.user).update(is_enabled=False)
+    return redirect('profile')
+
+
+def verify_2fa(request):
+    """ໜ້າຢືນຢັນ code 2FA ຫຼັງ password ຖືກຕ້ອງແລ້ວ (ຂັ້ນຕອນທີ 2 ຂອງ login)"""
+    user_id = request.session.get('pre_2fa_user_id')
+    if not user_id:
+        # ບໍ່ມີໃຜກຳລັງລໍ verify — ບໍ່ໃຫ້ເຂົ້າໜ້ານີ້ໂດຍກົງ
+        return redirect('login')
+
+    user = User.objects.get(id=user_id)
+    two_factor = UserTwoFactor.objects.get(user=user)
+
+    if request.method == 'POST':
+        code = request.POST.get('code', '')
+        if two_factor.verify_code(code):
+            # code ຖືກຕ້ອງ — login ຈິງ ແລະ ລ້າງ session ຊົ່ວຄາວ
+            del request.session['pre_2fa_user_id']
+            login(request, user)
+            log_action(user, 'login', request, f'{user.username} ເຂົ້າສູ່ລະບົບ (2FA)')
+            return redirect('document_list')
+        else:
+            return render(request, 'accounts/verify_2fa.html', {
+                'error': 'ລະຫັດບໍ່ຖືກຕ້ອງ ກະລຸນາລອງໃໝ່'
+            })
+
+    return render(request, 'accounts/verify_2fa.html')
