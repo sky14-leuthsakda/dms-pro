@@ -5,9 +5,29 @@ from django.core.paginator import Paginator
 from django.contrib import messages
 from django.http import HttpResponse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.db.models import Q
 import mimetypes
+from pypdf import PdfReader
+import io
 from .models import Document, AuditLog, Category
 from .forms import DocumentForm
+
+
+def extract_text_from_pdf(document):
+    """ດຶງຂໍ້ຄວາມທັງໝົດອອກຈາກ PDF (ຖ້າເປັນ PDF), ຄືນຄ່າຫວ່າງຖ້າບໍ່ແມ່ນ PDF ຫຼື ດຶງບໍ່ໄດ້"""
+    if document.file_extension() != '.pdf':
+        return ''
+    try:
+        # ອ່ານຜ່ານ Django storage — ຈະຖືກຖອດລະຫັດອັດຕະໂນມັດ
+        file_bytes = document.file.read()
+        reader = PdfReader(io.BytesIO(file_bytes))
+        text = ''
+        for page in reader.pages:
+            text += page.extract_text() or ''
+        return text
+    except Exception:
+        # ຖ້າ PDF ເສຍ/ອ່ານບໍ່ໄດ້ ບໍ່ໃຫ້ລະບົບ crash, ພຽງແຕ່ບໍ່ມີຂໍ້ຄວາມຄົ້ນຫາ
+        return ''
 
 def can_edit_document(user, document):
     """ກວດວ່າ user ນີ້ມີສິດແກ້ໄຂ/ລົບ document ນີ້ບໍ່"""
@@ -50,9 +70,11 @@ def document_list(request):
     categories = Category.objects.all()
     # ດຶງເອກະສານທັງໝົດກ່ອນ
     documents = Document.objects.all()
-    # ຖ້າມີຄຳຄົ້ນຫາ ໃຫ້ filter ຕາມຊື່
+     # ຖ້າມີຄຳຄົ້ນຫາ ໃຫ້ filter ຕາມຊື່ ຫຼື ເນື້ອຫາຂ້າງໃນ PDF
     if query:
-        documents = documents.filter(title__icontains=query)
+        documents = documents.filter(
+            Q(title__icontains=query) | Q(extracted_text__icontains=query)
+        )
     # ຖ້າເລືອກ category ໃຫ້ filter ຕາມ category
     if category_id:
         documents = documents.filter(category__id=category_id)
@@ -82,6 +104,11 @@ def document_upload(request):
             document = form.save(commit=False)
             document.uploaded_by = request.user
             document.save()
+
+            # ດຶງຂໍ້ຄວາມຈາກ PDF ສຳລັບ full-text search (ຫຼັງ save ຄັ້ງທຳອິດ ເພື່ອໃຫ້ໄຟລ໌ຖືກເຂົ້າລະຫັດ+ບັນທຶກກ່ອນ)
+            document.extracted_text = extract_text_from_pdf(document)
+            document.save(update_fields=['extracted_text'])
+
             # ບັນທຶກວ່າໃຜ upload ເອກະສານໃດ
             log_action(request.user, 'upload', document, request,
                       f'ອັບໂຫຼດເອກະສານ: {document.title}')
