@@ -1,8 +1,11 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.contrib import messages
+from django.http import HttpResponse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+import mimetypes
 from .models import Document, AuditLog, Category
 from .forms import DocumentForm
 
@@ -156,3 +159,20 @@ def audit_log_list(request):
     # ດຶງ log ທັງໝົດ ຮຽງຈາກໃໝ່ໄປເກົ່າ
     logs = AuditLog.objects.all().order_by('-created_at')
     return render(request, 'documents/audit_log.html', {'logs': logs})
+
+@login_required(login_url='/login/')
+@xframe_options_sameorigin
+def document_serve(request, pk):
+    """
+    ປະຕູຜ່ານ: ຖອດລະຫັດໄຟລ໌ ແລ້ວສົ່ງກັບຄືນ (ໃຊ້ແທນ document.file.url ໂດຍກົງ)
+    ໃຊ້ໄດ້ທັງ preview (ໃນ iframe/img) ແລະ download
+    """
+    document = get_object_or_404(Document, pk=pk)
+
+    # ອ່ານໄຟລ໌ຜ່ານ Django storage — ຈະຖືກຖອດລະຫັດອັດຕະໂນມັດ (ຈາກ _open ໃນ storage.py)
+    file_content = document.file.read()
+
+    content_type, _ = mimetypes.guess_type(document.filename())
+    response = HttpResponse(file_content, content_type=content_type or 'application/octet-stream')
+    response['Content-Disposition'] = f'inline; filename="{document.filename()}"'
+    return response

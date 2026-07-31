@@ -81,11 +81,11 @@
         <div style="display:flex;gap:8px;flex-shrink:0">
             {% if document.is_previewable %}
             <button type="button" class="btn-secondary-custom"
-                    onclick="openPreview('{{ document.file.url }}', '{{ document.file_extension }}', '{{ document.title|escapejs }}')">
+                    onclick="openPreview('/file/{{ document.id }}/', '{{ document.file_extension }}', '{{ document.title|escapejs }}')">
                 <i class="bi bi-eye"></i>
             </button>
             {% endif %}
-            <a href="{{ document.file.url }}" class="btn-success-custom">
+            <a href="/file/{{ document.id }}/" class="btn-success-custom">
                 <i class="bi bi-download"></i>
             </a>
             

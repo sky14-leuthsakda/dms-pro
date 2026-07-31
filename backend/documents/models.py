@@ -3,6 +3,7 @@ from django.contrib.auth.models import User
 import os
 from django.utils.text import slugify
 from .validators import validate_file_size, validate_file_extension
+from .storage import EncryptedFileSystemStorage
 
 class Category(models.Model):
     name = models.CharField(max_length=100)
@@ -20,6 +21,7 @@ class Document(models.Model):
     description = models.TextField(blank=True)
     file = models.FileField(
         upload_to='documents/',
+        storage=EncryptedFileSystemStorage(),
         validators=[validate_file_size, validate_file_extension]
     )
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True)

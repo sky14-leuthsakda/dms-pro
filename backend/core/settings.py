@@ -19,6 +19,9 @@ FRONTEND_DIR = BASE_DIR.parent / "frontend"      # ຊີ້ໄປ frontend/ (�
 
 load_dotenv(BASE_DIR / ".env")
 
+# ---- Key ສຳລັບເຂົ້າ/ຖອດລະຫັດໄຟລ໌ ----
+FILE_ENCRYPTION_KEY = os.getenv("FILE_ENCRYPTION_KEY")
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
