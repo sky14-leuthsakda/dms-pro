@@ -9,7 +9,7 @@ from django.db.models import Q
 import mimetypes
 from pypdf import PdfReader
 import io
-from .models import Document, AuditLog, Category
+from .models import Document, AuditLog, Category, DocumentVersion
 from .forms import DocumentForm
 
 
@@ -126,10 +126,28 @@ def document_edit(request, pk):
         return redirect('document_list')
     
     if request.method == 'POST':
-        form = DocumentForm(request.POST, request.FILES, instance=document)
+        # ຈື່ໄຟລ໌ເກົ່າໄວ້ກ່ອນ ຖ້າມີການ upload ໄຟລ໌ໃໝ່ທັບ
+        old_file = document.file
+        is_new_file = 'file' in request.FILES
 
+        form = DocumentForm(request.POST, request.FILES, instance=document)
         if form.is_valid():
             form.save()
+
+            if is_new_file:
+                # ສ້າງ version ໃໝ່ ເກັບໄຟລ໌ເກົ່າໄວ້
+                last_version = document.versions.first()
+                next_version_number = (last_version.version_number + 1) if last_version else 1
+                DocumentVersion.objects.create(
+                    document=document,
+                    file=old_file,
+                    version_number=next_version_number,
+                    edited_by=request.user,
+                )
+                # ດຶງຂໍ້ຄວາມໃໝ່ຈາກ PDF ຄືນ (ຖ້າມີການປ່ຽນໄຟລ໌)
+                document.extracted_text = extract_text_from_pdf(document)
+                document.save(update_fields=['extracted_text'])
+
             # ບັນທຶກວ່າໃຜ ແກ້ໄຂ ເອກະສານໃດ
             log_action(request.user, 'edit', document, request,
                       f'ແກ້ໄຂເອກະສານ: {document.title}')
@@ -202,4 +220,26 @@ def document_serve(request, pk):
     content_type, _ = mimetypes.guess_type(document.filename())
     response = HttpResponse(file_content, content_type=content_type or 'application/octet-stream')
     response['Content-Disposition'] = f'inline; filename="{document.filename()}"'
+    return response
+
+@login_required(login_url='/login/')
+def document_versions(request, pk):
+    """ສະແດງລາຍການປະຫວັດສະບັບຂອງເອກະສານໜຶ່ງ"""
+    document = get_object_or_404(Document, pk=pk)
+    versions = document.versions.all()
+    return render(request, 'documents/document_versions.html', {
+        'document': document,
+        'versions': versions,
+    })
+
+@login_required(login_url='/login/')
+@xframe_options_sameorigin
+def version_serve(request, pk):
+    """ປະຕູຜ່ານສຳລັບເບິ່ງ/ດາວໂຫລດໄຟລ໌ສະບັບເກົ່າ (ຄືກັນກັບ document_serve ແຕ່ສຳລັບ DocumentVersion)"""
+    version = get_object_or_404(DocumentVersion, pk=pk)
+    file_content = version.file.read()
+
+    content_type, _ = mimetypes.guess_type(version.filename())
+    response = HttpResponse(file_content, content_type=content_type or 'application/octet-stream')
+    response['Content-Disposition'] = f'inline; filename="{version.filename()}"'
     return response

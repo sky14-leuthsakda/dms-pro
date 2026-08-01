@@ -43,6 +43,24 @@ class Document(models.Model):
     def is_previewable(self):
         """ກວດວ່າໄຟລ໌ນີ້ preview ໄດ້ໃນ browser ບໍ (pdf/ຮູບພາບ)"""
         return self.file_extension() in ['.pdf', '.jpg', '.jpeg', '.png']
+
+class DocumentVersion(models.Model):
+    """ເກັບປະຫວັດສະບັບເກົ່າຂອງເອກະສານ — ສ້າງທຸກຄັ້ງທີ່ file ຖືກແທນທີ່ດ້ວຍໄຟລ໌ໃໝ່"""
+
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='versions')
+    file = models.FileField(storage=EncryptedFileSystemStorage())
+    version_number = models.PositiveIntegerField()
+    edited_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-version_number']
+
+    def filename(self):
+        return os.path.basename(self.file.name)
+
+    def __str__(self):
+        return f"{self.document.title} - v{self.version_number}"    
     
 class AuditLog(models.Model):
     # ປະເພດການກະທຳທີ່ອະນຸຍາດ

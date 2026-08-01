@@ -9,4 +9,6 @@ urlpatterns = [
     path('dashboard/', views.dashboard, name='dashboard'),
     path('audit-log/', views.audit_log_list, name='audit_log_list'),
     path('file/<int:pk>/', views.document_serve, name='document_serve'),
+    path('versions/<int:pk>/', views.document_versions, name='document_versions'),
+    path('version-file/<int:pk>/', views.version_serve, name='version_serve'),
 ]
