@@ -6,11 +6,39 @@ from django.contrib import messages
 from django.http import HttpResponse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.db.models import Q
+from django.core.mail import send_mail
+from django.conf import settings
 import mimetypes
 from pypdf import PdfReader
 import io
 from .models import Document, AuditLog, Category, DocumentVersion
 from .forms import DocumentForm
+
+def notify_admins_new_document(document): 
+    """ສົ່ງ email ແຈ້ງ admin ທຸກຄົນ ເມື່ອມີເອກະສານໃໝ່ upload"""
+    admin_emails = list(
+        User.objects.filter(is_staff=True).exclude(email='').values_list('email', flat=True)
+    )
+    if not admin_emails:
+        return
+
+    try:
+        send_mail(
+            subject=f'[DMS Pro] ມີເອກະສານໃຫມ່: {document.titel}',
+            message=(
+                f'ຜູ້ໃຊ້ {document.uploaded_by.username} ໄດ້ອັບໂຫລດເອກະສານໃຫມ່\n\n'
+                f'ຊື່ເອກະສານ {document.titel} \n'
+                f'ຫມວດຫມູ່ {document.category or "ບໍ່ມີ"}\n'
+                f'ວັນທີ {document.create_at.strftime("%d/%m/%Y %H:%M")}\n\n'
+                f'ເຂົ້າລະບົບເພື່ອກວດເບິ່ງ: http://127.0.0.1:8000/'
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=admin_emails,
+            fail_silently=True,
+        )
+    except Exception:
+        # ຖ້າສົ່ງ email ບໍ່ສຳເລັດ (SMTP error) ບໍ່ໃຫ້ upload ລົ້ມເຫລວນຳ
+        pass
 
 
 def extract_text_from_pdf(document):
@@ -112,6 +140,10 @@ def document_upload(request):
             # ບັນທຶກວ່າໃຜ upload ເອກະສານໃດ
             log_action(request.user, 'upload', document, request,
                       f'ອັບໂຫຼດເອກະສານ: {document.title}')
+
+            # ແຈ້ງ email ໃຫ້ admin ຮູ້ວ່າມີເອກະສານໃໝ່
+            notify_admins_new_document(document)
+            
             return redirect('document_list')
     else:
         form = DocumentForm()
