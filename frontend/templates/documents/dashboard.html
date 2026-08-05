@@ -123,6 +123,37 @@
 
 </div>
 
+<!-- Charts -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+
+    <!-- Pie Chart: ສັດສ່ວນເອກະສານແຕ່ລະໝວດໝູ່ -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
+        <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
+            <i class="bi bi-pie-chart me-2" style="color:#3b82f6"></i>
+            ສັດສ່ວນເອກະສານຕາມໝວດໝູ່
+        </h3>
+        {% if chart_labels %}
+        <canvas id="categoryPieChart" style="max-height:260px"></canvas>
+        {% else %}
+        <p style="font-size:13px;color:#94a3b8;text-align:center;padding:40px 0">ຍັງບໍ່ມີຂໍ້ມູນ</p>
+        {% endif %}
+    </div>
+
+    <!-- Bar Chart: ຈຳນວນກິດຈະກຳແຕ່ລະປະເພດ -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
+        <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
+            <i class="bi bi-bar-chart-line me-2" style="color:#3b82f6"></i>
+            ຈຳນວນກິດຈະກຳຕາມປະເພດ
+        </h3>
+        {% if action_labels %}
+        <canvas id="actionBarChart" style="max-height:260px"></canvas>
+        {% else %}
+        <p style="font-size:13px;color:#94a3b8;text-align:center;padding:40px 0">ຍັງບໍ່ມີຂໍ້ມູນ</p>
+        {% endif %}
+    </div>
+
+</div>
+
 <!-- Category Stats -->
 <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;margin-top:16px">
     <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
@@ -146,4 +177,56 @@
     {% endfor %}
 </div>
 
+<!-- ຂໍ້ມູນສຳລັບ Chart.js (ຝັງເປັນ JSON, ປອດໄພ ບໍ່ຕິດບັນຫາ escape ຕົວອັກສອນພິເສດ) -->
+{{ chart_labels|json_script:"chart-labels" }}
+{{ chart_data|json_script:"chart-data" }}
+{{ action_labels|json_script:"action-labels" }}
+{{ action_data|json_script:"action-data" }}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    const chartLabels = JSON.parse(document.getElementById('chart-labels').textContent);
+    const chartData = JSON.parse(document.getElementById('chart-data').textContent);
+    const actionLabels = JSON.parse(document.getElementById('action-labels').textContent);
+    const actionData = JSON.parse(document.getElementById('action-data').textContent);
+
+    const pieCanvas = document.getElementById('categoryPieChart');
+    if (pieCanvas) {
+        new Chart(pieCanvas, {
+            type: 'pie',
+            data: {
+                labels: chartLabels,
+                datasets: [{
+                    data: chartData,
+                    backgroundColor: ['#3b82f6', '#8b5cf6', '#16a34a', '#f59e0b', '#e11d48', '#06b6d4', '#84cc16'],
+                }]
+            },
+            options: {
+                plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+            }
+        });
+    }
+
+    const barCanvas = document.getElementById('actionBarChart');
+    if (barCanvas) {
+        new Chart(barCanvas, {
+            type: 'bar',
+            data: {
+                labels: actionLabels,
+                datasets: [{
+                    label: 'ຈຳນວນ',
+                    data: actionData,
+                    backgroundColor: '#3b82f6',
+                    borderRadius: 6,
+                }]
+            },
+            options: {
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+</script>
+
 {% endblock %}
+

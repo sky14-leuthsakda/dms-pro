@@ -24,12 +24,12 @@ def notify_admins_new_document(document):
 
     try:
         send_mail(
-            subject=f'[DMS Pro] ມີເອກະສານໃຫມ່: {document.titel}',
+            subject=f'[DMS Pro] ມີເອກະສານໃຫມ່: {document.title}',
             message=(
                 f'ຜູ້ໃຊ້ {document.uploaded_by.username} ໄດ້ອັບໂຫລດເອກະສານໃຫມ່\n\n'
-                f'ຊື່ເອກະສານ {document.titel} \n'
+                f'ຊື່ເອກະສານ {document.title} \n'
                 f'ຫມວດຫມູ່ {document.category or "ບໍ່ມີ"}\n'
-                f'ວັນທີ {document.create_at.strftime("%d/%m/%Y %H:%M")}\n\n'
+                f'ວັນທີ {document.created_at.strftime("%d/%m/%Y %H:%M")}\n\n'
                 f'ເຂົ້າລະບົບເພື່ອກວດເບິ່ງ: http://127.0.0.1:8000/'
             ),
             from_email=settings.DEFAULT_FROM_EMAIL,
@@ -223,6 +223,20 @@ def dashboard(request):
     for cat in categories:
         count = Document.objects.filter(category=cat).count()
         category_stats.append({'name': cat.name, 'count': count})
+
+    # ---- ຂໍ້ມູນສຳລັບ Pie Chart (ຊື່ + ຈຳນວນ ແຍກເປັນ 2 list) ----
+    chart_labels = [stat['name'] for stat in category_stats]
+    chart_data = [stat['count'] for stat in category_stats]
+
+    # ---- ຂໍ້ມູນສຳລັບ Bar Chart (ນັບກິດຈະກຳແຕ່ລະປະເພດ) ----
+    action_labels = []
+    action_data = []
+    for action_code, action_name in AuditLog.ACTION_CHOICES:
+        count = AuditLog.objects.filter(action=action_code).count()
+        if count > 0:
+            action_labels.append(action_name)
+            action_data.append(count)
+
     return render(request, 'documents/dashboard.html', {
         'total_documents': total_documents,
         'total_users': total_users,
@@ -230,7 +244,12 @@ def dashboard(request):
         'recent_documents': recent_documents,
         'recent_logs': recent_logs,
         'category_stats': category_stats,
+        'chart_labels': chart_labels,
+        'chart_data': chart_data,
+        'action_labels': action_labels,
+        'action_data': action_data,
     })
+
 @login_required(login_url='/login/')
 def audit_log_list(request):
     # ດຶງ log ທັງໝົດ ຮຽງຈາກໃໝ່ໄປເກົ່າ
