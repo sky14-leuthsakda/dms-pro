@@ -4,6 +4,8 @@ backend/__pycache__/
 backend/*/__pycache__/
 backend/*/migrations/__pycache__/
 backend/.env
+backend/.env.docker
+.env
 backend/db.sqlite3
 backend/media/*
 !backend/media/.gitkeep

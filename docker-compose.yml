@@ -1,0 +1,33 @@
+services:
+  # ---- PostgreSQL Database ----
+  db:
+    image: postgres:16
+    restart: always
+    env_file:
+      - ./backend/.env.docker
+    environment: 
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  # ---- Django Backend ----
+  backend: 
+    build: ./backend
+    restart: always
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./backend:/app
+      - ./frontend:/frontend
+    ports:
+      - "8000:8000"
+    env_file:
+      - "./backend/.env.docker"
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:
