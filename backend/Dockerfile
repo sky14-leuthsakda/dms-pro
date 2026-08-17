@@ -8,5 +8,6 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ .
 COPY frontend/ /app/frontend
+RUN chmod +x start.sh
 EXPOSE 8000
-CMD python manage.py runserver 0.0.0.0:$PORT
+CMD ["sh", "start.sh"]
