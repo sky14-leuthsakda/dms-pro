@@ -20,6 +20,9 @@ def log_action(user, action, request=None, description=''):
     ip = None
     if request:
         ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR'))
+        if ip: 
+            # HTTP_X_FORWARDED_FOR ອາດມີຫຼາຍ IP ຄັ່ນດ້ວຍ comma (ຜ່ານ proxy ຫຼາຍຊັ້ນ) — ເອົາແຕ່ອັນທຳອິດ
+            ip = ip.split(',')[0].strip()
 
         # ສ້າງ recoad ໃຫມ່ໃນຕາຕະລາງ AuditLog
     AuditLog.objects.create(

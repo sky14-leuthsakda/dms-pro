@@ -79,6 +79,8 @@ def log_action(user, action, document=None, request=None, description=''):
     ip = None
     if request:
         ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR'))
+        if ip:
+            ip = ip.split(',')[0].strip()    
     # ສ້າງ record ໃໝ່ໃນຕາຕະລາງ AuditLog
     AuditLog.objects.create(
         user=user,
