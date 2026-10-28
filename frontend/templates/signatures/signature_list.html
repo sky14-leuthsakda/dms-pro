@@ -1,0 +1,353 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Digital Signatures — DMS Pro{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-pen text-primary"></i>
+            <span>ລະບົບລາຍເຊັນດິຈິຕອນ (Digital Signatures)</span>
+        </h1>
+        <p class="text-muted mb-0" style="font-size:13.5px">ຈັດການການເຊັນເອກະສານ, ໃບຢັ້ງຢືນ Certificate ແລະ Cryptographic Verification</p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <a href="/" class="btn-glass">
+            <i class="bi bi-files"></i> ເລືອກເອກະສານມາເຊັນ
+        </a>
+    </div>
+</div>
+
+<!-- Tabs Navigation -->
+<ul class="nav nav-pills mb-4 gap-2 border-bottom pb-3" id="sigTabs" role="tablist" style="border-color:var(--border-subtle) !important">
+    <li class="nav-item" role="presentation">
+        <button class="btn-glass active fw-semibold" id="pending-tab" data-bs-toggle="pill" data-bs-target="#pending" type="button" role="tab">
+            <i class="bi bi-clock-history me-1 text-warning"></i> ລໍຖ້າຂ້ອຍເຊັນ ({{ pending_requests.count }})
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="btn-glass fw-semibold" id="completed-tab" data-bs-toggle="pill" data-bs-target="#completed" type="button" role="tab">
+            <i class="bi bi-check2-circle me-1 text-success"></i> ເຊັນແລ້ວ ({{ my_signatures.count }})
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="btn-glass fw-semibold" id="sent-tab" data-bs-toggle="pill" data-bs-target="#sent" type="button" role="tab">
+            <i class="bi bi-send me-1 text-primary"></i> ຄຳຮ້ອງຂໍທີ່ສົ່ງ ({{ sent_requests.count }})
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="btn-glass fw-semibold" id="saved-tab" data-bs-toggle="pill" data-bs-target="#saved" type="button" role="tab">
+            <i class="bi bi-bookmark-star me-1 text-info"></i> ລາຍເຊັນປະຈຳຕົວ
+        </button>
+    </li>
+</ul>
+
+<!-- Tabs Content -->
+<div class="tab-content" id="sigTabsContent">
+    
+    <!-- 1. Pending Requests Tab -->
+    <div class="tab-pane fade show active" id="pending" role="tabpanel">
+        <div class="modern-card p-0 overflow-hidden">
+            {% if pending_requests %}
+            <div class="table-responsive">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>ເອກະສານ</th>
+                            <th>ຜູ້ສົ່ງຄຳຮ້ອງຂໍ</th>
+                            <th>ວັນທີສົ່ງ</th>
+                            <th>ກຳນົດເວລາ</th>
+                            <th class="text-end">ການກະທຳ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for req in pending_requests %}
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi {{ req.document.file_icon }} text-primary fs-5"></i>
+                                    <div>
+                                        <a href="/detail/{{ req.document.id }}/" class="fw-bold text-decoration-none" style="color:var(--text-primary)">
+                                            {{ req.document.title }}
+                                        </a>
+                                        <div class="text-muted" style="font-size:11.5px">
+                                            {{ req.document.category.name|default:"ບໍ່ມີໝວດໝູ່" }} • {{ req.document.human_file_size }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ req.requester.username }}</td>
+                            <td>{{ req.created_at|date:"d/m/Y H:i" }}</td>
+                            <td>
+                                {% if req.due_date %}
+                                <span class="badge-pill-custom badge-status-draft">
+                                    <i class="bi bi-calendar-event"></i> {{ req.due_date|date:"d/m/Y" }}
+                                </span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-2">
+                                    <form method="POST" action="/signatures/decline/{{ req.id }}/" onsubmit="return confirm('ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການປະຕິເສດການເຊັນ?')">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn-glass text-danger py-1 px-2" style="font-size:12px">
+                                            ປະຕິເສດ
+                                        </button>
+                                    </form>
+                                    <a href="/signatures/sign/{{ req.document.id }}/" class="btn-primary-gradient py-1 px-3" style="font-size:12px">
+                                        <i class="bi bi-pen-fill me-1"></i> ເຊັນຕອນນີ້
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="bi bi-patch-check text-muted" style="font-size:48px"></i>
+                <h6 class="fw-bold mt-3 mb-1">ບໍ່ມີຄຳຮ້ອງຂໍທີ່ລໍຖ້າເຊັນ</h6>
+                <p class="text-muted" style="font-size:13px">ທ່ານໄດ້ເຊັນທຸກເອກະສານທີ່ໄດ້ຮັບມອບໝາຍຮຽບຮ້ອຍແລ້ວ</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 2. My Completed Signatures Tab -->
+    <div class="tab-pane fade" id="completed" role="tabpanel">
+        <div class="modern-card p-0 overflow-hidden">
+            {% if my_signatures %}
+            <div class="table-responsive">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>ເອກະສານ</th>
+                            <th>ຕຳແໜ່ງຜູ້ເຊັນ</th>
+                            <th>ເລກໃບຢັ້ງຢືນ (Certificate ID)</th>
+                            <th>ວັນທີເຊັນ</th>
+                            <th class="text-end">ກວດສອບ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sig in my_signatures %}
+                        <tr>
+                            <td>
+                                <a href="/detail/{{ sig.document.id }}/" class="fw-bold text-decoration-none" style="color:var(--text-primary)">
+                                    {{ sig.document.title }}
+                                </a>
+                            </td>
+                            <td>{{ sig.signer_title|default:"-" }}</td>
+                            <td>
+                                <code class="p-1 px-2 rounded" style="background:var(--bg-card-hover);color:var(--primary);font-size:12px">
+                                    {{ sig.certificate_id }}
+                                </code>
+                            </td>
+                            <td>{{ sig.signed_at|date:"d/m/Y H:i" }}</td>
+                            <td class="text-end">
+                                <a href="/signatures/certificate/{{ sig.certificate_id }}/" class="btn-glass py-1 px-2" style="font-size:12px">
+                                    <i class="bi bi-shield-check text-success me-1"></i> ເບິ່ງໃບຢັ້ງຢືນ
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="bi bi-file-earmark-lock text-muted" style="font-size:48px"></i>
+                <h6 class="fw-bold mt-3 mb-1">ຍັງບໍ່ມີປະຫວັດການເຊັນ</h6>
+                <p class="text-muted" style="font-size:13px">ທ່ານຍັງບໍ່ເຄີຍເຊັນເອກະສານດິຈິຕອນໃດໆ</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 3. Sent Requests Tab -->
+    <div class="tab-pane fade" id="sent" role="tabpanel">
+        <div class="modern-card p-0 overflow-hidden">
+            {% if sent_requests %}
+            <div class="table-responsive">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>ເອກະສານ</th>
+                            <th>ມອບໝາຍໃຫ້</th>
+                            <th>ສະຖານະ</th>
+                            <th>ວັນທີສົ່ງ</th>
+                            <th>ສຳເລັດເມື່ອ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for req in sent_requests %}
+                        <tr>
+                            <td>
+                                <a href="/detail/{{ req.document.id }}/" class="fw-bold text-decoration-none" style="color:var(--text-primary)">
+                                    {{ req.document.title }}
+                                </a>
+                            </td>
+                            <td>{{ req.assigned_to.username }}</td>
+                            <td>
+                                {% if req.status == 'signed' %}
+                                <span class="badge-pill-custom badge-status-approved">
+                                    <i class="bi bi-check-circle-fill"></i> ເຊັນແລ້ວ
+                                </span>
+                                {% elif req.status == 'declined' %}
+                                <span class="badge-pill-custom badge-conf-restricted">
+                                    <i class="bi bi-x-circle-fill"></i> ປະຕິເສດ
+                                </span>
+                                {% else %}
+                                <span class="badge-pill-custom badge-status-draft">
+                                    <i class="bi bi-clock-history"></i> ລໍຖ້າ
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td>{{ req.created_at|date:"d/m/Y H:i" }}</td>
+                            <td>{{ req.completed_at|date:"d/m/Y H:i"|default:"-" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="bi bi-send text-muted" style="font-size:48px"></i>
+                <h6 class="fw-bold mt-3 mb-1">ບໍ່ມີຄຳຮ້ອງຂໍທີ່ສົ່ງ</h6>
+                <p class="text-muted" style="font-size:13px">ທ່ານຍັງບໍ່ເຄີຍສົ່ງຄຳຮ້ອງຂໍເຊັນຫາຜູ້ອື່ນ</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 4. Saved Signature Setup Tab -->
+    <div class="tab-pane fade" id="saved" role="tabpanel">
+        <div class="row g-4">
+            <div class="col-12 col-lg-7">
+                <div class="modern-card">
+                    <h5 class="fw-bold mb-2" style="font-size:15px">ແຕ້ມລາຍເຊັນປະຈຳຕົວຂອງທ່ານ</h5>
+                    <p class="text-muted mb-3" style="font-size:13px">ບັນທຶກລາຍເຊັນໄວ້ໃຊ້ເຊັນເອກະສານແບບ 1-Click ໂດຍບໍ່ຕ້ອງແຕ້ມໃໝ່ທຸກຄັ້ງ</p>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" style="font-size:13px">ຕຳແໜ່ງປະຈຳຕົວຜູ້ເຊັນ</label>
+                        <input type="text" id="savedTitleInput" class="modern-input" placeholder="ຕົວຢ່າງ: Managing Director / Head of Finance" value="{{ saved_sig.title|default:'' }}">
+                    </div>
+
+                    <div class="signature-pad-container mb-3">
+                        <div class="sig-canvas-wrapper">
+                            <canvas id="savedSigCanvas"></canvas>
+                        </div>
+                        <div class="sig-tools-bar">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="text-muted" style="font-size:12px">ສີຫມຶກ:</span>
+                                <span class="color-dot active" style="background:#1e3a8a" onclick="changeSigColor('#1e3a8a', this)" title="ສີນ້ຳເງິນເຂັ້ມ"></span>
+                                <span class="color-dot" style="background:#0f172a" onclick="changeSigColor('#0f172a', this)" title="ສີດຳ"></span>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn-glass py-1 px-2" style="font-size:12px" onclick="sigPad.undo()">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Undo
+                                </button>
+                                <button type="button" class="btn-glass py-1 px-2 text-danger" style="font-size:12px" onclick="sigPad.clear()">
+                                    <i class="bi bi-trash3"></i> ລ້າງ
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn-primary-gradient" onclick="saveSignatureToServer()">
+                        <i class="bi bi-check2-circle"></i> ບັນທຶກລາຍເຊັນປະຈຳຕົວ
+                    </button>
+                    <span id="saveStatus" class="ms-2" style="font-size:13px"></span>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-5">
+                <div class="modern-card text-center">
+                    <h5 class="fw-bold mb-2" style="font-size:15px">ລາຍເຊັນທີ່ບັນທຶກໄວ້ໃນປັດຈຸບັນ</h5>
+                    <p class="text-muted mb-3" style="font-size:13px">ຕົວຢ່າງທີ່ຈະນຳໄປໃຊ້ຕອນເຊັນເອກະສານ</p>
+
+                    <div id="currentSavedPreview" class="p-3 border rounded-3 d-flex align-items-center justify-content-center" style="min-height:180px;background:var(--bg-card-hover)">
+                        {% if saved_sig %}
+                        <div>
+                            <img src="{{ saved_sig.signature_data_url }}" alt="Saved Signature" style="max-height:120px;max-width:100%">
+                            <div class="fw-bold mt-2" style="font-size:13px">{{ saved_sig.title }}</div>
+                        </div>
+                        {% else %}
+                        <p class="text-muted mb-0" style="font-size:13px">ຍັງບໍ່ມີລາຍເຊັນທີ່ບັນທຶກໄວ້</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/signature-pad.js' %}"></script>
+<script>
+    let sigPad;
+    document.addEventListener('DOMContentLoaded', function() {
+        const canvas = document.getElementById('savedSigCanvas');
+        if (canvas) {
+            sigPad = new SignaturePad('savedSigCanvas', { color: '#1e3a8a', lineWidth: 2.5 });
+        }
+    });
+
+    function changeSigColor(color, el) {
+        if (!sigPad) return;
+        sigPad.setColor(color);
+        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+        el.classList.add('active');
+    }
+
+    function saveSignatureToServer() {
+        if (!sigPad || sigPad.isEmpty()) {
+            alert('ກະລຸນາແຕ້ມລາຍເຊັນກ່ອນບັນທຶກ');
+            return;
+        }
+
+        const dataUrl = sigPad.toDataURL();
+        const title = document.getElementById('savedTitleInput').value.trim();
+        const statusEl = document.getElementById('saveStatus');
+
+        statusEl.innerHTML = '<span class="text-muted">ກຳລັງບັນທຶກ...</span>';
+
+        fetch('/signatures/save-profile-signature/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: new URLSearchParams({
+                'signature_data': dataUrl,
+                'title': title
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                statusEl.innerHTML = '<span class="text-success fw-bold"><i class="bi bi-check-circle-fill"></i> ບັນທຶກສຳເລັດ!</span>';
+                document.getElementById('currentSavedPreview').innerHTML = `
+                    <div>
+                        <img src="${dataUrl}" alt="Saved Signature" style="max-height:120px;max-width:100%">
+                        <div class="fw-bold mt-2" style="font-size:13px">${title}</div>
+                    </div>
+                `;
+            } else {
+                statusEl.innerHTML = `<span class="text-danger">${data.message || 'ເກີດຂໍ້ຜິດພາດ'}</span>`;
+            }
+        })
+        .catch(err => {
+            statusEl.innerHTML = '<span class="text-danger">ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່</span>';
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block title %}ຈັດການປ້າຍກຳກັບ (Tags) — DMS Pro{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-bookmark-star-fill text-primary"></i>
+            <span>ຈັດການປ້າຍກຳກັບ (Tags)</span>
+        </h1>
+        <p class="text-muted mb-0" style="font-size:13.5px">ສ້າງ ແລະ ຈັດການ Tags ສຳລັບຕິດໃຫ້ເອກະສານ</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Add Tag Form -->
+    <div class="col-12 col-lg-4">
+        <div class="modern-card p-4">
+            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2" style="font-size:15px">
+                <i class="bi bi-plus-circle-fill text-primary"></i> ເພີ່ມ Tag ໃໝ່
+            </h5>
+
+            <form method="POST">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ຊື່ Tag <span class="text-danger">*</span></label>
+                    {{ form.name }}
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold" style="font-size:13px">ສີປະຈຳ Tag</label>
+                    {{ form.color }}
+                </div>
+
+                <button type="submit" class="btn-primary-gradient w-100 justify-content-center py-2">
+                    <i class="bi bi-plus-lg me-1"></i> ບັນທຶກ Tag
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tags List -->
+    <div class="col-12 col-lg-8">
+        <div class="modern-card p-4">
+            <h5 class="fw-bold mb-3" style="font-size:15px">ລາຍການ Tags ທັງໝົດ ({{ tags.count }})</h5>
+            
+            <div class="d-flex flex-wrap gap-2">
+                {% for t in tags %}
+                <div class="p-2 px-3 rounded-3 border d-flex align-items-center gap-2" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                    <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{{ t.color }}"></span>
+                    <span class="fw-bold" style="font-size:13.5px">{{ t.name }}</span>
+                    <span class="badge-pill-custom bg-secondary text-white" style="font-size:10px">{{ t.doc_count }}</span>
+                    <a href="/tags/delete/{{ t.id }}/" class="text-danger ms-1" title="ລົບ" style="font-size:13px">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                </div>
+                {% empty %}
+                <p class="text-muted text-center py-4 my-0 w-100">ຍັງບໍ່ມີ Tag ໃດໆ</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

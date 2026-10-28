@@ -1,11 +1,48 @@
 from django.contrib import admin
-from .models import Document, Category, AuditLog
+from .models import Document, Category, Tag, DocumentVersion, AuditLog, DocumentFavorite, DocumentComment, DocumentShare
 
-# ລົງທະບຽນ Document ໃຫ້ເຫັນໃນ Admin Panel
-admin.site.register(Document)
 
-# ລົງທະບຽນ Category ໃຫ້ເຫັນໃນ Admin Panel
-admin.site.register(Category)
+@admin.register(Document)
+class DocumentAdmin(admin.ModelAdmin):
+    list_display = ('title', 'category', 'status', 'confidentiality', 'uploaded_by', 'file_size', 'download_count', 'is_deleted', 'created_at')
+    list_filter = ('status', 'confidentiality', 'category', 'is_deleted', 'created_at')
+    search_fields = ('title', 'description', 'extracted_text', 'uploaded_by__username')
 
-# ລົງທະບຽນ AuditLog ໃຫ້ເຫັນໃນ Admin Panel
-admin.site.register(AuditLog)
+
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin):
+    list_display = ('name', 'icon', 'color', 'created_at')
+    search_fields = ('name',)
+
+
+@admin.register(Tag)
+class TagAdmin(admin.ModelAdmin):
+    list_display = ('name', 'color', 'created_at')
+    search_fields = ('name',)
+
+
+@admin.register(DocumentVersion)
+class DocumentVersionAdmin(admin.ModelAdmin):
+    list_display = ('document', 'version_number', 'edited_by', 'created_at')
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'user', 'action', 'document', 'ip_address')
+    list_filter = ('action', 'created_at')
+    search_fields = ('user__username', 'description', 'document__title', 'ip_address')
+
+
+@admin.register(DocumentFavorite)
+class DocumentFavoriteAdmin(admin.ModelAdmin):
+    list_display = ('user', 'document', 'created_at')
+
+
+@admin.register(DocumentComment)
+class DocumentCommentAdmin(admin.ModelAdmin):
+    list_display = ('document', 'user', 'created_at')
+
+
+@admin.register(DocumentShare)
+class DocumentShareAdmin(admin.ModelAdmin):
+    list_display = ('document', 'token', 'created_by', 'allow_download', 'expires_at', 'created_at')

@@ -1,47 +1,58 @@
 {% extends 'base.html' %}
 
+{% block title %}ຕັ້ງຄ່າ 2FA — DMS Pro{% endblock %}
+
 {% block content %}
-<div style="max-width:500px;margin:0 auto">
 
-    <div style="margin-bottom:32px;text-align:center">
-        <h1 class="page-title">
-            <i class="bi bi-shield-check me-2" style="color:#6366f1"></i>
-            ຕັ້ງຄ່າ 2FA
-        </h1>
-        <p class="page-subtitle">Scan QR code ດ້ວຍແອັບ Google Authenticator</p>
-    </div>
+<div class="row justify-content-center">
+    <div class="col-12 col-md-7 col-lg-6 col-xl-5">
+        
+        <a href="/profile/" class="btn-glass mb-3">
+            <i class="bi bi-arrow-left me-1"></i> ກັບໄປໂປຣໄຟລ໌
+        </a>
 
-    <div class="card-dark" style="padding:28px;text-align:center">
+        <div class="modern-card p-4 p-md-5 text-center">
+            <div class="avatar-circle mx-auto mb-3" style="width:52px;height:52px;font-size:24px">
+                <i class="bi bi-qr-code-scan"></i>
+            </div>
+            <h4 class="fw-bold mb-1">ເປີດໃຊ້ງານ 2FA</h4>
+            <p class="text-muted mb-4" style="font-size:13px">Scan QR code ດ້ວຍແອັບ Google Authenticator ຫຼື Authenticator App</p>
 
-        {% if error %}
-        <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);border-radius:12px;padding:14px;margin-bottom:20px">
-            <p style="color:#ef4444;font-size:13px;margin:0">
-                <i class="bi bi-exclamation-triangle me-1"></i>{{ error }}
-            </p>
+            {% if error %}
+            <div class="alert alert-danger d-flex align-items-center gap-2 border-0 rounded-3 mb-4 text-start" style="background:var(--danger-light);color:var(--danger);font-size:13px">
+                <i class="bi bi-exclamation-circle-fill fs-5"></i>
+                <div>{{ error }}</div>
+            </div>
+            {% endif %}
+
+            <!-- QR Code Card -->
+            <div class="p-3 rounded-3 border d-inline-block mb-3" style="background:#ffffff;border-color:var(--border-subtle) !important">
+                <img src="data:image/png;base64,{{ qr_code }}" alt="2FA QR Code" style="width:200px;height:200px;display:block">
+            </div>
+
+            {% if secret_key %}
+            <div class="mb-4">
+                <small class="text-muted d-block mb-1" style="font-size:11.5px">ຫຼື ປ້ອນ Secret Key ດ້ວຍຕົນເອງ:</small>
+                <code class="p-2 rounded-2 border d-inline-block fw-bold" style="background:var(--bg-card-hover);color:var(--primary);letter-spacing:2px">
+                    {{ secret_key }}
+                </code>
+            </div>
+            {% endif %}
+
+            <form method="POST">
+                {% csrf_token %}
+                <div class="mb-3 text-start">
+                    <label class="form-label fw-bold" style="font-size:13px">ປ້ອນລະຫັດ 6 ຫຼັກ ຈາກແອັບ:</label>
+                    <input type="text" name="code" maxlength="6" class="modern-input w-100 text-center fw-bold fs-4" placeholder="000000" style="letter-spacing:6px" required autofocus autocomplete="one-time-code">
+                </div>
+
+                <button type="submit" class="btn-primary-gradient w-100 justify-content-center py-3 fs-6">
+                    <i class="bi bi-shield-check me-2"></i> ຢືນຢັນ ແລະ ເປີດໃຊ້ງານ
+                </button>
+            </form>
         </div>
-        {% endif %}
 
-        <p style="font-size:13px;color:#64748b;margin-bottom:16px">
-            1. ເປີດແອັບ Google Authenticator (ຫຼື Authy) ໃນມືຖື<br>
-            2. ກົດ "+" ແລ້ວເລືອກ "Scan QR code"<br>
-            3. Scan ຮູບຂ້າງລຸ່ມນີ້
-        </p>
-
-        <img src="data:image/png;base64,{{ qr_code }}"
-             style="width:220px;height:220px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:20px">
-
-        <form method="POST">
-            {% csrf_token %}
-            <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block;text-align:left">
-                <i class="bi bi-key me-1"></i>ໃສ່ລະຫັດ 6 ຫຼັກ ຈາກແອັບ ເພື່ອຢືນຢັນ
-            </label>
-            <input type="text" name="code" maxlength="6" class="form-control-dark"
-                   style="width:100%;text-align:center;font-size:20px;letter-spacing:8px;margin-bottom:16px"
-                   placeholder="000000" autocomplete="off">
-            <button type="submit" class="btn-primary-custom w-100" style="justify-content:center;padding:12px">
-                <i class="bi bi-check-lg"></i> ຢືນຢັນ ແລະ ເປີດໃຊ້
-            </button>
-        </form>
     </div>
 </div>
+
 {% endblock %}

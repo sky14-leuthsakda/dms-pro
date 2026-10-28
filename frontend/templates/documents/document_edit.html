@@ -1,94 +1,114 @@
 {% extends 'base.html' %}
 
+{% block title %}ແກ້ໄຂເອກະສານ: {{ document.title }} — DMS Pro{% endblock %}
+
 {% block content %}
-<div style="max-width:600px;margin:0 auto">
 
-    <!-- Header -->
-    <div style="margin-bottom:32px">
-        <a href="/" style="font-size:13px;color:#475569;text-decoration:none;display:inline-flex;align-items:center;gap:6px;margin-bottom:16px">
-            <i class="bi bi-arrow-left"></i> ກັບໄປໜ້າຫຼັກ
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8 col-xl-7">
+        
+        <a href="/detail/{{ document.id }}/" class="btn-glass mb-3">
+            <i class="bi bi-arrow-left me-1"></i> ກັບໄປລາຍລະອຽດເອກະສານ
         </a>
-        <h1 class="page-title">
-            <i class="bi bi-pencil-square me-2" style="color:#f59e0b"></i>
-            ແກ້ໄຂເອກະສານ
-        </h1>
-        <p class="page-subtitle">{{ document.title }}</p>
-    </div>
 
-    <!-- Card -->
-    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:32px">
-        <form method="POST" enctype="multipart/form-data">
-            {% csrf_token %}
-
-            <!-- Title -->
-            <div style="margin-bottom:20px">
-                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
-                    <i class="bi bi-type me-1"></i>ຊື່ເອກະສານ
-                </label>
-                {{ form.title }}
-            </div>
-
-            <!-- Description -->
-            <div style="margin-bottom:20px">
-                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
-                    <i class="bi bi-text-paragraph me-1"></i>ຄຳອະທິບາຍ
-                </label>
-                {{ form.description }}
-            </div>
-
-            <!-- Category -->
-            <div style="margin-bottom:20px">
-                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
-                    <i class="bi bi-tag me-1"></i>ໝວດໝູ່
-                </label>
-                {{ form.category }}
-            </div>
-
-            <!-- Current File -->
-            <div style="margin-bottom:20px">
-                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
-                    <i class="bi bi-paperclip me-1"></i>ໄຟລ໌ປັດຈຸບັນ
-                </label>
-                <div style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:10px">
-                    <i class="bi bi-file-earmark-text" style="color:#818cf8;font-size:18px"></i>
-                    <span style="font-size:13px;color:#a5b4fc">{{ document.file.name }}</span>
+        <div class="modern-card p-4 p-md-5">
+            <div class="text-center mb-4">
+                <div class="brand-icon mx-auto mb-3" style="width:48px;height:48px;font-size:24px;background:var(--accent-gradient)">
+                    <i class="bi bi-pencil-square"></i>
                 </div>
+                <h3 class="fw-bold mb-1">ແກ້ໄຂເອກະສານ</h3>
+                <p class="text-muted" style="font-size:13.5px">{{ document.title }}</p>
             </div>
 
-            <!-- New File -->
-            <div style="margin-bottom:28px">
-                <label style="font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:8px;display:block">
-                    <i class="bi bi-arrow-repeat me-1"></i>ປ່ຽນໄຟລ໌ໃໝ່ (ຖ້າຕ້ອງການ)
-                </label>
-                <div style="border:2px dashed rgba(99,102,241,0.3);border-radius:12px;padding:20px;text-align:center">
-                    <input type="file" name="file" id="fileInput" style="display:none"
-                           onchange="updateFileName(this)">
-                    <label for="fileInput" class="btn-warning-custom" style="cursor:pointer">
-                        <i class="bi bi-folder2-open"></i> ເລືອກໄຟລ໌ໃໝ່
+            {% if form.errors %}
+            <div class="alert alert-danger d-flex align-items-center gap-2 border-0 rounded-3 mb-4" style="background:var(--danger-light);color:var(--danger)">
+                <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                <div><strong>ເກີດຂໍ້ຜິດພາດ:</strong> ກະລຸນາກວດສອບຂໍ້ມູນໃນຟອມ</div>
+            </div>
+            {% endif %}
+
+            <form method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <!-- Title -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13.5px">
+                        <i class="bi bi-type text-primary me-1"></i> ຊື່ເອກະສານ <span class="text-danger">*</span>
                     </label>
-                    <p id="fileName" style="font-size:12px;color:#6366f1;margin-top:10px;margin-bottom:0"></p>
+                    {{ form.title }}
                 </div>
-            </div>
 
-            <!-- Buttons -->
-            <div class="d-flex gap-3">
-                <button type="submit" class="btn-warning-custom" style="flex:1;justify-content:center;padding:12px">
-                    <i class="bi bi-check-lg"></i> ບັນທຶກການແກ້ໄຂ
-                </button>
-                <a href="/" class="btn-danger-custom" style="flex:1;justify-content:center;padding:12px">
-                    <i class="bi bi-x-lg"></i> ຍົກເລີກ
-                </a>
-            </div>
-        </form>
+                <!-- Category & Status -->
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold" style="font-size:13.5px">
+                            <i class="bi bi-folder text-primary me-1"></i> ໝວດໝູ່
+                        </label>
+                        {{ form.category }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold" style="font-size:13.5px">
+                            <i class="bi bi-check2-circle text-primary me-1"></i> ສະຖານະເອກະສານ
+                        </label>
+                        {{ form.status }}
+                    </div>
+                </div>
+
+                <!-- Confidentiality & Tags -->
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold" style="font-size:13.5px">
+                            <i class="bi bi-shield-lock text-primary me-1"></i> ລະດັບຄວາມລັບ
+                        </label>
+                        {{ form.confidentiality }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold" style="font-size:13.5px">
+                            <i class="bi bi-tags text-primary me-1"></i> ປ້າຍກຳກັບ (Tags)
+                        </label>
+                        {{ form.tags }}
+                    </div>
+                </div>
+
+                <!-- Description -->
+                <div class="mb-4">
+                    <label class="form-label fw-bold" style="font-size:13.5px">
+                        <i class="bi bi-text-paragraph text-primary me-1"></i> ຄຳອະທິບາຍ
+                    </label>
+                    {{ form.description }}
+                </div>
+
+                <!-- Replace File & Create New Version Section -->
+                <div class="p-3 rounded-3 border mb-4" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                    <h6 class="fw-bold mb-2 d-flex align-items-center gap-2">
+                        <i class="bi bi-file-earmark-diff text-primary"></i> ປ່ຽນໄຟລ໌ໃໝ່ (ອັບເດດ Version)
+                    </h6>
+                    <p class="text-muted mb-3" style="font-size:12.5px">
+                        ໄຟລ໌ປັດຈຸບັນ: <strong>{{ document.filename }}</strong> ({{ document.human_file_size }}). ຖ້າອັບໂຫຼດໄຟລ໌ໃໝ່ທັບ, ລະບົບຈະສ້າງ Version ໃໝ່ ແລະ ເກັບໄຟລ໌ເກົ່າໄວ້ໃນປະຫວັດສະບັບອັດຕະໂນມັດ.
+                    </p>
+
+                    <div class="mb-3">
+                        <input type="file" name="file" class="form-control modern-input">
+                    </div>
+
+                    <div>
+                        <label class="form-label fw-semibold" style="font-size:12.5px">ໝາຍເຫດການອັບເດດສະບັບ (Version Note):</label>
+                        <input type="text" name="version_note" class="modern-input w-100" placeholder="ເຊັ່ນ: ແກ້ໄຂຂໍ້ຄວາມໜ້າ 3, ອັບເດດຕົວເລກໃໝ່...">
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-flex align-items-center justify-content-between gap-3">
+                    <a href="/detail/{{ document.id }}/" class="btn-glass">
+                        ຍົກເລີກ
+                    </a>
+                    <button type="submit" class="btn-primary-gradient py-2 px-4">
+                        <i class="bi bi-check-lg me-1"></i> ບັນທຶກການແກ້ໄຂ
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
-<script>
-function updateFileName(input) {
-    const fileName = document.getElementById('fileName');
-    if (input.files && input.files[0]) {
-        fileName.textContent = '✓ ' + input.files[0].name;
-    }
-}
-</script>
 {% endblock %}

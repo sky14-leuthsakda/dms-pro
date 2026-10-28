@@ -1,0 +1,368 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ document.title }} — DMS Pro{% endblock %}
+
+{% block content %}
+
+<!-- Back Navigation & Header -->
+<div class="mb-4">
+    <a href="/" class="btn-glass mb-3">
+        <i class="bi bi-arrow-left me-1"></i> ກັບໄປລາຍການເອກະສານ
+    </a>
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <h1 class="h3 fw-bold mb-2 d-flex align-items-center gap-2">
+                <i class="bi {{ document.file_icon }}"></i>
+                <span>{{ document.title }}</span>
+            </h1>
+            <div class="d-flex align-items-center gap-2 flex-wrap text-muted" style="font-size:13px">
+                <span class="d-flex align-items-center gap-1">
+                    <i class="bi bi-person"></i> {{ document.uploaded_by.username }}
+                </span>
+                <span>•</span>
+                <span><i class="bi bi-calendar3"></i> {{ document.created_at|date:"d/m/Y H:i" }}</span>
+                <span>•</span>
+                <span><i class="bi bi-hdd"></i> {{ document.human_file_size }}</span>
+                <span>•</span>
+                <span><i class="bi bi-eye"></i> {{ document.view_count }} ຄັ້ງ</span>
+                <span>•</span>
+                <span><i class="bi bi-download"></i> {{ document.download_count }} ຄັ້ງ</span>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn-star btn-star-ajax {% if is_favorite %}favorited{% endif %} btn-glass" data-id="{{ document.id }}" title="ຕິດດາວ">
+                <i class="bi bi-star{% if is_favorite %}-fill text-warning{% endif %} me-1"></i>
+                <span>{% if is_favorite %}ຕິດດາວແລ້ວ{% else %}ຕິດດາວ{% endif %}</span>
+            </button>
+            <a href="/signatures/sign/{{ document.id }}/" class="btn-primary-gradient">
+                <i class="bi bi-pen-fill"></i> ເຊັນດິຈິຕອນ
+            </a>
+            <a href="/signatures/request/{{ document.id }}/" class="btn-glass">
+                <i class="bi bi-send-fill"></i> ຂໍລາຍເຊັນ
+            </a>
+            <a href="/file/{{ document.id }}/?download=1" class="btn-glass">
+                <i class="bi bi-download"></i> ດາວໂຫຼດ
+            </a>
+            {% if can_edit %}
+            <a href="/edit/{{ document.id }}/" class="btn-glass text-warning">
+                <i class="bi bi-pencil"></i> ແກ້ໄຂ
+            </a>
+            <a href="/delete/{{ document.id }}/" class="btn-glass text-danger">
+                <i class="bi bi-trash3"></i> ຍ້າຍໄປຖັງຂີ້ເຫຍື້ອ
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Preview & Content -->
+    <div class="col-12 col-lg-8">
+        <!-- Preview Box -->
+        <div class="modern-card p-0 overflow-hidden mb-4">
+            <div class="d-flex align-items-center justify-content-between px-4 py-3 border-bottom" style="background:var(--bg-card-hover)">
+                <div class="fw-bold d-flex align-items-center gap-2" style="font-size:14px">
+                    <i class="bi bi-eye text-primary"></i> ຕົວຢ່າງເອກະສານ (Preview)
+                </div>
+                {% if document.is_previewable %}
+                <button type="button" class="btn-glass py-1 px-2" style="font-size:12px"
+                        onclick="openPreview('/file/{{ document.id }}/', '{{ document.file_extension }}', '{{ document.title|escapejs }}')">
+                    <i class="bi bi-fullscreen me-1"></i> ເຕັມຈໍ
+                </button>
+                {% endif %}
+            </div>
+            
+            <div class="d-flex align-items-center justify-content-center p-0" style="min-height:480px;background:var(--bg-base)">
+                {% if document.file_extension == '.pdf' %}
+                <iframe src="/file/{{ document.id }}/" style="width:100%;height:580px;border:none"></iframe>
+                {% elif document.file_extension in '.jpg,.jpeg,.png' %}
+                <div class="p-4 text-center">
+                    <img src="/file/{{ document.id }}/" alt="{{ document.title }}" style="max-width:100%;max-height:540px;border-radius:12px;box-shadow:var(--shadow-md)">
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="bi {{ document.file_icon }}" style="font-size:64px"></i>
+                    <h5 class="mt-3 fw-bold">{{ document.filename }}</h5>
+                    <p class="text-muted" style="font-size:13.5px">ໄຟລ໌ນີ້ຖືກເຂົ້າລະຫັດໄວ້ຢ່າງປອດໄພ (Encrypted)</p>
+                    <a href="/file/{{ document.id }}/?download=1" class="btn-primary-gradient mt-2">
+                        <i class="bi bi-download"></i> ດາວໂຫຼດເພື່ອເປີດເບິ່ງ
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Document Tabs (Comments, Versions, Extracted Text) -->
+        <div class="modern-card p-4">
+            <ul class="nav nav-tabs border-bottom mb-4" id="docTabs" role="tablist" style="border-color:var(--border-subtle) !important">
+                <li class="nav-item">
+                    <button class="nav-link active fw-semibold" id="comments-tab" data-bs-toggle="tab" data-bs-target="#commentsTab" type="button">
+                        <i class="bi bi-chat-dots me-1"></i> ຄຳເຫັນ & ບັນທຶກ ({{ comments.count }})
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-semibold" id="versions-tab" data-bs-toggle="tab" data-bs-target="#versionsTab" type="button">
+                        <i class="bi bi-clock-history me-1"></i> ປະຫວັດສະບັບ ({{ versions.count|add:1 }})
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-semibold" id="shares-tab" data-bs-toggle="tab" data-bs-target="#sharesTab" type="button">
+                        <i class="bi bi-share me-1"></i> ລິ້ງແບ່ງປັນ ({{ shares.count }})
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-semibold" id="sigs-tab" data-bs-toggle="tab" data-bs-target="#sigsTab" type="button">
+                        <i class="bi bi-pen me-1"></i> ລາຍເຊັນ & ໃບຢັ້ງຢືນ ({{ signatures.count }})
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="docTabsContent">
+                <!-- 1. Comments Tab -->
+                <div class="tab-pane fade show active" id="commentsTab">
+                    <!-- Comment Input Form -->
+                    <form method="POST" action="/comment/{{ document.id }}/" class="mb-4">
+                        {% csrf_token %}
+                        <div class="mb-2">
+                            <textarea name="comment" class="modern-input w-100" rows="3" placeholder="ຂຽນຄຳເຫັນ ຫຼື ຂໍ້ຄວາມບັນທຶກສຳລັບທີມງານ..." required></textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" class="btn-primary-gradient">
+                                <i class="bi bi-send-fill"></i> ສົ່ງຄຳເຫັນ
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Comments List -->
+                    <div class="d-flex flex-column gap-3">
+                        {% for c in comments %}
+                        <div class="p-3 rounded-3 border" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="avatar-circle" style="width:28px;height:28px;font-size:11px">
+                                        {{ c.user.username|slice:":1"|upper }}
+                                    </div>
+                                    <span class="fw-bold" style="font-size:13.5px">{{ c.user.username }}</span>
+                                    <span class="text-muted" style="font-size:11.5px">{{ c.created_at|date:"d/m/Y H:i" }}</span>
+                                </div>
+                                {% if request.user == c.user or request.user.is_staff %}
+                                <form method="POST" action="/comment/delete/{{ c.id }}/" onsubmit="return confirm('ລົບຄຳເຫັນນີ້?')">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-icon border-0 bg-transparent text-danger p-0" title="ລົບ">
+                                        <i class="bi bi-trash3" style="font-size:13px"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                            <p class="mb-0 text-secondary" style="font-size:13px;white-space:pre-wrap">{{ c.comment }}</p>
+                        </div>
+                        {% empty %}
+                        <p class="text-muted text-center py-4 my-0" style="font-size:13px">ຍັງບໍ່ມີຄຳເຫັນໃດໆ — ຂຽນຄຳເຫັນທຳອິດດ້ານເທິງ</p>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- 2. Versions Tab -->
+                <div class="tab-pane fade" id="versionsTab">
+                    <!-- Current Version -->
+                    <div class="p-3 rounded-3 border mb-3" style="background:var(--success-light);border-color:rgba(16,185,129,0.3) !important">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="badge-pill-custom badge-status-approved mb-1">
+                                    <i class="bi bi-check-circle-fill me-1"></i> ສະບັບປັດຈຸບັນ
+                                </span>
+                                <div class="fw-bold text-dark mt-1" style="font-size:13.5px">{{ document.filename }}</div>
+                                <small class="text-muted">ອັບເດດເມື່ອ: {{ document.updated_at|date:"d/m/Y H:i" }}</small>
+                            </div>
+                            <a href="/file/{{ document.id }}/?download=1" class="btn-glass">
+                                <i class="bi bi-download"></i> ດາວໂຫຼດ
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Past Versions -->
+                    {% for ver in versions %}
+                    <div class="p-3 rounded-3 border mb-2" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="badge-pill-custom bg-secondary text-white mb-1">
+                                    v{{ ver.version_number }}
+                                </span>
+                                <div class="fw-bold mt-1" style="font-size:13.5px">{{ ver.filename }}</div>
+                                <small class="text-muted">
+                                    ແກ້ໄຂໂດຍ: {{ ver.edited_by.username|default:"ບໍ່ລະບຸ" }} • {{ ver.created_at|date:"d/m/Y H:i" }}
+                                    {% if ver.note %} • <em>"{{ ver.note }}"</em>{% endif %}
+                                </small>
+                            </div>
+                            <a href="/version-file/{{ ver.id }}/" class="btn-glass">
+                                <i class="bi bi-download"></i> ດາວໂຫຼດ v{{ ver.version_number }}
+                            </a>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted text-center py-4 my-0" style="font-size:13px">ຍັງບໍ່ມີປະຫວັດການແກ້ໄຂ — ນີ້ຄືສະບັບທຳອິດ (v1)</p>
+                    {% endfor %}
+                </div>
+
+                <!-- 3. Shares Tab -->
+                <div class="tab-pane fade" id="sharesTab">
+                    <!-- Create Share Link Form -->
+                    <form method="POST" action="/share/{{ document.id }}/" class="p-3 rounded-3 border mb-4" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                        {% csrf_token %}
+                        <h6 class="fw-bold mb-3"><i class="bi bi-link-45deg text-primary"></i> ສ້າງລິ້ງແບ່ງປັນໃໝ່</h6>
+                        <div class="row g-3 align-items-center">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" style="font-size:12.5px">ກຳນົດອາຍຸລິ້ງ (ມື້)</label>
+                                <input type="number" name="expires_in_days" class="modern-input w-100" value="7" min="1" max="365">
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <div class="form-check mt-md-4">
+                                    <input type="checkbox" name="allow_download" id="allowDownloadCheck" class="form-check-input" checked>
+                                    <label class="form-check-label" for="allowDownloadCheck" style="font-size:13px">
+                                        ອະນຸຍາດໃຫ້ດາວໂຫຼດໄຟລ໌ໄດ້
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn-primary-gradient">
+                                    <i class="bi bi-share-fill"></i> ສ້າງລິ້ງແບ່ງປັນ
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Active Share Links -->
+                    <h6 class="fw-bold mb-2" style="font-size:13px">ລິ້ງທີ່ກຳລັງໃຊ້ງານ:</h6>
+                    {% for s in shares %}
+                    <div class="p-3 rounded-3 border mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2" style="border-color:var(--border-subtle) !important">
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge-pill-custom {% if s.is_valid %}badge-status-approved{% else %}badge-status-archived{% endif %}">
+                                    {% if s.is_valid %}ໃຊ້ງານໄດ້{% else %}ໝົດອາຍຸ{% endif %}
+                                </span>
+                                <span style="font-size:12.5px;color:var(--text-muted)">
+                                    ໝົດອາຍຸ: {{ s.expires_at|date:"d/m/Y H:i"|default:"ບໍ່ມີກຳນົດ" }}
+                                </span>
+                            </div>
+                            <small class="text-muted d-block mt-1">ສ້າງໂດຍ: {{ s.created_by.username }} • {{ s.created_at|date:"d/m/Y" }}</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button" class="btn-glass" onclick="copyToClipboard(window.location.origin + '/s/{{ s.token }}/')">
+                                <i class="bi bi-clipboard"></i> ຄັດລອກລິ້ງ
+                            </button>
+                            <a href="/s/{{ s.token }}/" target="_blank" class="btn-icon" title="ເປີດລິ້ງ">
+                                <i class="bi bi-box-arrow-up-right"></i>
+                            </a>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted text-center py-4 my-0" style="font-size:13px">ຍັງບໍ່ມີການສ້າງລິ້ງແບ່ງປັນສຳລັບເອກະສານນີ້</p>
+                    {% endfor %}
+                </div>
+
+                <!-- 4. Signatures Tab -->
+                <div class="tab-pane fade" id="sigsTab">
+                    {% for sig in signatures %}
+                    <div class="p-3 rounded-3 border mb-3" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div class="d-flex align-items-center gap-3">
+                                <img src="{{ sig.signature_image_data }}" alt="Signature" style="max-height:50px;max-width:120px">
+                                <div>
+                                    <div class="fw-bold" style="font-size:13.5px">{{ sig.signer.get_full_name|default:sig.signer.username }}</div>
+                                    <small class="text-muted">{{ sig.signer_title|default:"Signer" }} • {{ sig.signed_at|date:"d/m/Y H:i" }}</small>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge-pill-custom badge-status-approved" style="font-size:11px">
+                                    <i class="bi bi-patch-check-fill"></i> Verified
+                                </span>
+                                <a href="/signatures/certificate/{{ sig.certificate_id }}/" class="btn-glass py-1 px-2" style="font-size:12px">
+                                    <i class="bi bi-shield-check text-success me-1"></i> ເບິ່ງໃບຢັ້ງຢືນ
+                                </a>
+                            </div>
+                        </div>
+                        {% if sig.notes %}
+                        <div class="mt-2 text-secondary fst-italic" style="font-size:12px">"{{ sig.notes }}"</div>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="text-center py-4">
+                        <p class="text-muted my-0" style="font-size:13px">ເອກະສານນີ້ຍັງບໍ່ທັນມີໃຜເຊັນ Digital Signature</p>
+                        <a href="/signatures/sign/{{ document.id }}/" class="btn-primary-gradient mt-2 py-1 px-3" style="font-size:12px">
+                            <i class="bi bi-pen-fill me-1"></i> ເຊັນຕອນນີ້
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Metadata Sidebar -->
+    <div class="col-12 col-lg-4">
+        <!-- Metadata Card -->
+        <div class="modern-card p-4 mb-4">
+            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2" style="font-size:15px">
+                <i class="bi bi-info-circle text-primary"></i> ຂໍ້ມູນເອກະສານ
+            </h5>
+
+            <div class="d-flex flex-column gap-3" style="font-size:13px">
+                <div>
+                    <span class="text-muted d-block mb-1">ຄຳອະທິບາຍ:</span>
+                    <p class="mb-0 text-secondary">{{ document.description|default:"ບໍ່ມີຄຳອະທິບາຍ" }}</p>
+                </div>
+                <hr class="my-0" style="border-color:var(--border-subtle)">
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">ໝວດໝູ່:</span>
+                    <span class="fw-semibold">{{ document.category.name|default:"ບໍ່ມີໝວດໝູ່" }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">ສະຖານະ:</span>
+                    <span>{{ document.get_status_display }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">ລະດັບຄວາມລັບ:</span>
+                    <span>{{ document.get_confidentiality_display }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">ຂະໜາດໄຟລ໌:</span>
+                    <span class="fw-semibold">{{ document.human_file_size }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">ນາມສະກຸນ:</span>
+                    <span class="text-uppercase fw-semibold">{{ document.file_extension }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">ຄວາມປອດໄພ:</span>
+                    <span class="text-success fw-bold"><i class="bi bi-shield-lock-fill me-1"></i> Fernet Encrypted</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">ວັນທີສ້າງ:</span>
+                    <span>{{ document.created_at|date:"d/m/Y H:i" }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">ອັບເດດລ່າສຸດ:</span>
+                    <span>{{ document.updated_at|date:"d/m/Y H:i" }}</span>
+                </div>
+
+                {% if document.tags.all %}
+                <hr class="my-0" style="border-color:var(--border-subtle)">
+                <div>
+                    <span class="text-muted d-block mb-2">ປ້າຍກຳກັບ (Tags):</span>
+                    <div class="d-flex flex-wrap gap-1">
+                        {% for t in document.tags.all %}
+                        <span class="tag-pill">
+                            <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:{{ t.color }}"></span>
+                            {{ t.name }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

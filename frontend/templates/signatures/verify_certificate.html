@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+
+{% block title %}ໃບຢັ້ງຢືນ Digital Signature: {{ signature.certificate_id }} — DMS Pro{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <a href="/signatures/" class="btn-glass mb-3">
+        <i class="bi bi-arrow-left me-1"></i> ກັບໄປ Dashboard ລາຍເຊັນ
+    </a>
+</div>
+
+<div class="d-flex justify-content-center">
+    <div class="w-100" style="max-width:780px">
+        
+        <!-- Certificate Card -->
+        <div class="certificate-card">
+            <!-- Header Banner -->
+            <div class="certificate-badge-header">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-patch-check-fill fs-5"></i>
+                    <span>CERTIFICATE OF DIGITAL SIGNATURE & AUTHENTICITY</span>
+                </div>
+                <code>{{ signature.certificate_id }}</code>
+            </div>
+
+            <div class="p-4 p-md-5">
+                <!-- Status Badge -->
+                <div class="text-center mb-4">
+                    {% if is_intact %}
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill mb-2 verified-pulse" style="background:var(--success-light);color:var(--success);border:1px solid rgba(22,163,74,0.4)">
+                        <i class="bi bi-shield-check fs-5"></i>
+                        <span class="fw-bold" style="font-size:14px">ເອກະສານຖືກຕ້ອງສົມບູນ — ບໍ່ມີການດັດແປງ (VERIFIED & INTACT)</span>
+                    </div>
+                    <p class="text-muted" style="font-size:12.5px">Cryptographic SHA-256 Hash ກົງກັບເອກະສານຕົ້ນສະບັບຕອນທີ່ເຊັນ</p>
+                    {% else %}
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill mb-2" style="background:var(--danger-light);color:var(--danger);border:1px solid rgba(220,38,38,0.3)">
+                        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                        <span class="fw-bold" style="font-size:14px">ແຈ້ງເຕືອນ: ເອກະສານອາດຖືກດັດແປງ (TAMPER DETECTED)</span>
+                    </div>
+                    <p class="text-danger" style="font-size:12.5px">Hash ປັດຈຸບັນບໍ່ກົງກັບ Hash ທີ່ບັນທຶກໄວ້ໃນໃບຢັ້ງຢືນ</p>
+                    {% endif %}
+                </div>
+
+                <!-- Signature Image & Seal -->
+                <div class="row align-items-center mb-4 p-3 rounded-3 border" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                    <div class="col-8 col-sm-9 text-center text-sm-start">
+                        <span class="text-muted d-block mb-1" style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px">ລາຍເຊັນທີ່ບັນທຶກ:</span>
+                        <img src="{{ signature.signature_image_data }}" alt="Digital Signature" style="max-height:90px;max-width:240px">
+                        <div class="fw-bold mt-1" style="font-size:14px">{{ signature.signer.get_full_name|default:signature.signer.username }}</div>
+                        <div class="text-muted" style="font-size:12px">{{ signature.signer_title|default:"Signer" }}</div>
+                    </div>
+                    <div class="col-4 col-sm-3 d-flex justify-content-center">
+                        <div class="certificate-seal">
+                            <i class="bi bi-shield-lock-fill fs-4 mb-1"></i>
+                            <span>VERIFIED</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Details Grid -->
+                <div class="row g-3 mb-4" style="font-size:13px">
+                    <div class="col-12 col-sm-6">
+                        <div class="p-3 border rounded-3 h-100">
+                            <span class="text-muted d-block mb-1">ຊື່ເອກະສານ:</span>
+                            <div class="fw-bold text-dark">{{ document.title }}</div>
+                            <small class="text-muted">{{ document.filename }} ({{ document.human_file_size }})</small>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <div class="p-3 border rounded-3 h-100">
+                            <span class="text-muted d-block mb-1">ວັນທີ & ເວລາເຊັນ:</span>
+                            <div class="fw-bold text-dark">{{ signature.signed_at|date:"d F Y, H:i:s" }}</div>
+                            <small class="text-muted">IP Address: {{ signature.ip_address|default:"127.0.0.1" }}</small>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="p-3 border rounded-3">
+                            <span class="text-muted d-block mb-1">SHA-256 Document Integrity Hash:</span>
+                            <code class="text-break" style="font-size:12px;color:var(--primary)">{{ signature.document_hash }}</code>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- QR Code Verification Link -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between p-3 border rounded-3 gap-3" style="background:var(--bg-card-hover)">
+                    <div class="d-flex align-items-center gap-3">
+                        <img src="data:image/png;base64,{{ qr_code }}" alt="QR Code" style="width:70px;height:70px;border-radius:6px;border:1px solid var(--border-subtle)">
+                        <div>
+                            <span class="fw-bold d-block" style="font-size:13px">ສະແກນເພື່ອກວດສອບຄວາມຖືກຕ້ອງ</span>
+                            <small class="text-muted" style="font-size:11.5px">ສາມາດໃຊ້ກ້ອງມືຖືສະແກນ QR Code ເພື່ອກວດສອບໃບຢັ້ງຢືນນີ້ໄດ້ທັນທີ</small>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn-glass" onclick="window.print()">
+                            <i class="bi bi-printer me-1"></i> ພິມໃບຢັ້ງຢືນ
+                        </button>
+                        <a href="{% url 'download_stamped_pdf' signature.certificate_id %}" class="btn-primary-gradient" style="background:linear-gradient(135deg, #10b981 0%, #059669 100%)">
+                            <i class="bi bi-file-earmark-pdf-fill me-1"></i> ດາວໂຫຼດ Stamped PDF
+                        </a>
+                        <a href="/detail/{{ document.id }}/" class="btn-glass">
+                            <i class="bi bi-file-earmark me-1"></i> ເບິ່ງເອກະສານ
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

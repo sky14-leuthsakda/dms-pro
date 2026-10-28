@@ -1,260 +1,225 @@
+{% load static %}
 <!DOCTYPE html>
-<html lang="lo">
+<html lang="lo" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DMS — ລະບົບຈັດການເອກະສານ</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
-    <style>
-    * { font-family: 'Inter', sans-serif; }
-    body { background: #f0f4ff; color: #1e293b; min-height: 100vh; }
-
-    /* Navbar */
-    .navbar {
-        background: #ffffff !important;
-        border-bottom: 1px solid #e2e8f0;
-        padding: 14px 0;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-    }
-    .navbar-brand {
-        font-size: 18px;
-        font-weight: 700;
-        color: #1e293b !important;
-        letter-spacing: -0.5px;
-    }
-    .navbar-brand span { color: #3b82f6; }
-    .nav-user { display: flex; align-items: center; gap: 12px; }
-    .nav-username { font-size: 13px; color: #64748b; font-weight: 500; }
-    .nav-username i { margin-right: 6px; color: #3b82f6; }
-    .btn-logout {
-        font-size: 12px;
-        padding: 6px 16px;
-        border-radius: 8px;
-        background: #f1f5f9;
-        color: #64748b;
-        border: 1px solid #e2e8f0;
-        transition: all 0.2s;
-        text-decoration: none;
-    }
-    .btn-logout:hover {
-        background: #fee2e2;
-        color: #ef4444;
-        border-color: #fecaca;
-    }
-
-    /* Main container */
-    .main-container { padding: 40px 20px; max-width: 1100px; margin: 0 auto; }
-
-    /* Cards */
-    .card-dark {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        padding: 20px 24px;
-        transition: all 0.2s;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-    .card-dark:hover {
-        border-color: #bfdbfe;
-        box-shadow: 0 4px 16px rgba(59,130,246,0.08);
-        transform: translateY(-1px);
-    }
-
-    /* Buttons */
-    .btn-primary-custom {
-        background: #3b82f6;
-        border: none;
-        border-radius: 10px;
-        padding: 10px 22px;
-        font-size: 14px;
-        font-weight: 600;
-        color: #fff;
-        transition: all 0.2s;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .btn-primary-custom:hover {
-        background: #2563eb;
-        box-shadow: 0 4px 16px rgba(59,130,246,0.3);
-        color: #fff;
-        transform: translateY(-1px);
-    }
-    .btn-success-custom {
-        background: #f0fdf4;
-        border: 1px solid #bbf7d0;
-        border-radius: 8px;
-        padding: 8px 14px;
-        font-size: 13px;
-        color: #16a34a;
-        transition: all 0.2s;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-    .btn-success-custom:hover { background: #dcfce7; color: #16a34a; }
-    .btn-warning-custom {
-        background: #fffbeb;
-        border: 1px solid #fde68a;
-        border-radius: 8px;
-        padding: 8px 14px;
-        font-size: 13px;
-        color: #d97706;
-        transition: all 0.2s;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-    .btn-warning-custom:hover { background: #fef9c3; color: #d97706; }
-    .btn-danger-custom {
-        background: #fff1f2;
-        border: 1px solid #fecdd3;
-        border-radius: 8px;
-        padding: 8px 14px;
-        font-size: 13px;
-        color: #e11d48;
-        transition: all 0.2s;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-    .btn-danger-custom:hover { background: #ffe4e6; color: #e11d48; }
-
-    .btn-secondary-custom {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        padding: 8px 14px;
-        font-size: 13px;
-        color: #475569;
-        transition: all 0.2s;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        cursor: pointer;
-    }
-    .btn-secondary-custom:hover {
-        background: #eef2ff;
-        color: #4338ca;
-        border-color: #c7d2fe;
-    }
-
-    /* Form inputs */
-    .form-control-dark, .form-select-dark {
-        background: #f8fafc !important;
-        border: 1px solid #e2e8f0 !important;
-        border-radius: 10px !important;
-        color: #1e293b !important;
-        padding: 10px 16px !important;
-        font-size: 14px !important;
-        transition: all 0.2s !important;
-    }
-    .form-control-dark:focus, .form-select-dark:focus {
-        border-color: #3b82f6 !important;
-        box-shadow: 0 0 0 3px rgba(59,130,246,0.1) !important;
-        background: #fff !important;
-    }
-    .form-control-dark::placeholder { color: #94a3b8 !important; }
-    .form-select-dark option { background: #fff; color: #1e293b; }
-
-    /* Badge */
-    .badge-category {
-        font-size: 11px;
-        padding: 3px 10px;
-        border-radius: 6px;
-        font-weight: 600;
-        background: #eff6ff;
-        color: #3b82f6;
-        border: 1px solid #bfdbfe;
-    }
-    .badge-no-category {
-        font-size: 11px;
-        padding: 3px 10px;
-        border-radius: 6px;
-        font-weight: 500;
-        background: #f8fafc;
-        color: #94a3b8;
-        border: 1px solid #e2e8f0;
-    }
-
-    /* File icon box */
-    .file-icon-box {
-        width: 44px;
-        height: 44px;
-        border-radius: 10px;
-        background: #eff6ff;
-        border: 1px solid #bfdbfe;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-    }
-
-    /* Page title */
-    .page-title { font-size: 24px; font-weight: 700; color: #0f172a; letter-spacing: -0.5px; }
-    .page-subtitle { font-size: 13px; color: #94a3b8; margin-top: 4px; }
-
-    /* Scrollbar */
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: #f0f4ff; }
-    ::-webkit-scrollbar-thumb { background: #bfdbfe; border-radius: 3px; }
-</style>
+    <title>{% block title %}DMS Pro — ລະບົບຈັດການເອກະສານອົງກອນ{% endblock %}</title>
+    
+    <!-- Bootstrap 5.3 & Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    
+    <!-- Google Fonts: Plus Jakarta Sans & Noto Sans Lao -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Custom Modern DMS Design System -->
+    <link href="{% static 'css/modern-dms.css' %}" rel="stylesheet">
+    
+    {% block extra_head %}{% endblock %}
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg">
-        <div class="container" style="max-width:1100px">
-            <a class="navbar-brand" href="/">
-                <i class="bi bi-folder2-open me-2" style="color:#6366f1"></i>
-                DMS <span>Pro</span>
-            </a>
-            <div class="nav-user ms-auto">
-                {% if user.is_authenticated %}
-                <a href="/dashboard/" style="font-size:13px;color:#64748b;text-decoration:none;margin-right:4px">
-                 <i class="bi bi-grid me-1"></i>Dashboard
-                </a>
-                <a href="/audit-log/" style="font-size:13px;color:#64748b;text-decoration:none;margin-right:4px">
-                <i class="bi bi-journal-text me-1"></i>Audit Log
-                </a>
-                {% if user.is_staff %}
-                <a href="/users/" style="font-size:13px;color:#64748b;text-decoration:none;margin-right:4px">
-                 <i class="bi bi-people me-1"></i>ຜູ້ໃຊ້
-                </a>
-                {% endif %}
-                    <a href="/profile/" class="nav-username" style="text-decoration:none">
-                        <i class="bi bi-person-circle"></i>{{ user.username }}
-                    </a>
-                    <a href="/logout/" class="btn-logout">
-                        <i class="bi bi-box-arrow-right me-1"></i>ອອກ
-                    </a>
-                {% else %}
-                    <a href="/login/" class="btn-logout">ເຂົ້າສູ່ລະບົບ</a>
-                {% endif %}
-            </div>
-        </div>
-    </nav>
 
-    <div class="main-container">
-        {% if messages %}
-            {% for message in messages %}
-            <div style="background:{% if message.tags == 'error' %}rgba (239,68,68,0.1){% else %}rgba(34,197,94,0.1){% endif %}; border:1px solid {% if message.tags == 'error' %}rgba(239,68,68,0.4){% else %}rgba(34,197,94,0.4){% endif %}; border-redius:12px;padding:14px 18px;margin-bottom:20px;
-            color:{% if message.tags == 'error' %}#ef4444{% else %}#16a34a{% endif %}; font-size:14px">
-                <i class="bi bi-{% if message.tags == 'error' %}exclamation-triangle{% else %}check-circle{% endif %} me-1"></i>
-                {{ message }}
+    <div class="app-wrapper">
+        {% if user.is_authenticated %}
+        <!-- ===== SIDEBAR OVERLAY (Mobile) ===== -->
+        <div class="mobile-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+        <!-- ===== MODERN SIDEBAR ===== -->
+        <aside class="modern-sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <a href="/" class="brand-logo">
+                    <div class="brand-icon">
+                        <i class="bi bi-folder2-open"></i>
+                    </div>
+                    <span>DMS <span style="color:var(--primary)">Pro</span></span>
+                    <span class="brand-badge">Enterprise</span>
+                </a>
+                <button class="btn-icon d-lg-none" onclick="toggleSidebar()">
+                    <i class="bi bi-x-lg"></i>
+                </button>
             </div>
-            {% endfor %}
+
+            <div class="sidebar-body">
+                <div class="sidebar-section-title">ເມນູຫຼັກ</div>
+                <a href="/" class="nav-link-custom {% if request.path == '/' %}active{% endif %}">
+                    <i class="bi bi-files"></i>
+                    <span>ເອກະສານທັງໝົດ</span>
+                </a>
+                <a href="/dashboard/" class="nav-link-custom {% if '/dashboard/' in request.path %}active{% endif %}">
+                    <i class="bi bi-grid-1x2-fill"></i>
+                    <span>Dashboard & ສະຖິຕິ</span>
+                </a>
+                <a href="/categories/" class="nav-link-custom {% if '/categories/' in request.path %}active{% endif %}">
+                    <i class="bi bi-tags-fill"></i>
+                    <span>ໝວດໝູ່ (Categories)</span>
+                </a>
+                <a href="/tags/" class="nav-link-custom {% if '/tags/' in request.path %}active{% endif %}">
+                    <i class="bi bi-bookmark-star-fill"></i>
+                    <span>ປ້າຍກຳກັບ (Tags)</span>
+                </a>
+                <a href="/signatures/" class="nav-link-custom {% if '/signatures/' in request.path %}active{% endif %}">
+                    <i class="bi bi-pen-fill"></i>
+                    <span>ລາຍເຊັນດິຈິຕອນ (Signatures)</span>
+                </a>
+
+                <div class="sidebar-section-title">ຄວາມປອດໄພ & ບັນທຶກ</div>
+                <a href="/audit-log/" class="nav-link-custom {% if '/audit-log/' in request.path %}active{% endif %}">
+                    <i class="bi bi-shield-check"></i>
+                    <span>Audit Log & ປະຫວັດ</span>
+                </a>
+                {% if user.is_staff or user.is_superuser %}
+                <a href="/users/" class="nav-link-custom {% if '/users/' in request.path %}active{% endif %}">
+                    <i class="bi bi-people-fill"></i>
+                    <span>ຈັດການຜູ້ໃຊ້ (Users)</span>
+                </a>
+                {% endif %}
+                <a href="/trash/" class="nav-link-custom {% if '/trash/' in request.path %}active{% endif %}">
+                    <i class="bi bi-trash3-fill"></i>
+                    <span>ຖັງຂີ້ເຫຍື້ອ (Trash)</span>
+                </a>
+
+                <div class="sidebar-section-title">ການຕັ້ງຄ່າ</div>
+                <a href="/profile/" class="nav-link-custom {% if '/profile/' in request.path %}active{% endif %}">
+                    <i class="bi bi-gear-wide-connected"></i>
+                    <span>ໂປຣໄຟລ໌ & ຄວາມປອດໄພ 2FA</span>
+                </a>
+            </div>
+
+            <div class="sidebar-footer">
+                <a href="/profile/" class="sidebar-user-card">
+                    <div class="avatar-circle">
+                        {{ user.username|slice:":1"|upper }}
+                    </div>
+                    <div class="user-info-text">
+                        <span class="user-name">{{ user.get_full_name|default:user.username }}</span>
+                        <span class="user-role">{% if user.is_superuser %}Super Admin{% elif user.is_staff %}Staff{% else %}Editor / User{% endif %}</span>
+                    </div>
+                </a>
+                <a href="/logout/" class="btn-icon" title="ອອກຈາກລະບົບ" style="color:var(--danger)">
+                    <i class="bi bi-box-arrow-right"></i>
+                </a>
+            </div>
+        </aside>
         {% endif %}
-        
-        {% block content %}
-        {% endblock %}
+
+        <!-- ===== MAIN CONTENT CONTAINER ===== -->
+        <main class="app-main {% if not user.is_authenticated %}ms-0{% endif %}">
+            
+            {% if user.is_authenticated %}
+            <!-- ===== TOP APP HEADER ===== -->
+            <header class="app-header">
+                <div class="d-flex align-items-center gap-3">
+                    <button class="btn-icon d-lg-none" onclick="toggleSidebar()">
+                        <i class="bi bi-list fs-5"></i>
+                    </button>
+                    
+                    <!-- Command Palette Search Button -->
+                    <button class="header-search-btn" onclick="openCommandPalette()">
+                        <i class="bi bi-search"></i>
+                        <span>ຄົ້ນຫາເອກະສານດ່ວນ...</span>
+                        <kbd class="search-kbd">Ctrl K</kbd>
+                    </button>
+                </div>
+
+                <div class="header-actions">
+                    <!-- Quick Upload Button -->
+                    <a href="/upload/" class="btn-primary-gradient d-none d-sm-inline-flex">
+                        <i class="bi bi-cloud-arrow-up-fill"></i>
+                        <span>ອັບໂຫຼດເອກະສານ</span>
+                    </a>
+
+                    <!-- Dark / Light Theme Toggle -->
+                    <button class="theme-toggle-btn" id="themeToggleBtn" title="ສະຫຼັບໂໝດມືດ / ໂໝດແຈ້ງ">
+                        <i class="bi bi-moon-stars-fill text-primary" id="themeIcon"></i>
+                    </button>
+
+                    <!-- User Menu Dropdown -->
+                    <div class="dropdown">
+                        <button class="btn-icon rounded-circle p-0 overflow-hidden" data-bs-toggle="dropdown" aria-expanded="false" style="width:38px;height:38px">
+                            <div class="avatar-circle w-100 h-100 rounded-circle" style="font-size:13px">
+                                {{ user.username|slice:":1"|upper }}
+                            </div>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-3 mt-2" style="min-width:200px;background:var(--bg-card)">
+                            <li class="px-3 py-2 border-bottom" style="border-color:var(--border-subtle) !important">
+                                <div class="fw-bold text-truncate" style="font-size:13.5px;color:var(--text-primary)">{{ user.username }}</div>
+                                <div class="text-muted" style="font-size:11.5px">{{ user.email|default:"ບໍ່ມີອີເມວ" }}</div>
+                            </li>
+                            <li><a class="dropdown-item py-2" href="/profile/" style="font-size:13px;color:var(--text-secondary)"><i class="bi bi-person me-2"></i> ໂປຣໄຟລ໌</a></li>
+                            <li><a class="dropdown-item py-2" href="/profile/#security" style="font-size:13px;color:var(--text-secondary)"><i class="bi bi-shield-lock me-2"></i> ຄວາມປອດໄພ 2FA</a></li>
+                            <li><hr class="dropdown-divider my-1" style="border-color:var(--border-subtle)"></li>
+                            <li><a class="dropdown-item py-2 text-danger" href="/logout/" style="font-size:13px"><i class="bi bi-box-arrow-right me-2"></i> ອອກຈາກລະບົບ</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+            {% endif %}
+
+            <!-- ===== PAGE BODY ===== -->
+            <div class="main-content">
+                <!-- Django Messages / Alerts -->
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-dismissible fade show d-flex align-items-center gap-2 mb-4 border-0 shadow-sm"
+                         style="border-radius:var(--radius-md);background:{% if message.tags == 'error' or message.tags == 'danger' %}var(--danger-light);color:var(--danger){% elif message.tags == 'warning' %}var(--warning-light);color:var(--warning){% elif message.tags == 'success' %}var(--success-light);color:var(--success){% else %}var(--info-light);color:var(--info){% endif %};border:1px solid currentColor !important">
+                        <i class="bi bi-{% if message.tags == 'error' or message.tags == 'danger' %}exclamation-triangle-fill{% elif message.tags == 'warning' %}exclamation-circle-fill{% elif message.tags == 'success' %}check-circle-fill{% else %}info-circle-fill{% endif %} fs-5"></i>
+                        <div class="flex-grow-1 fw-semibold" style="font-size:13.5px">{{ message }}</div>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" style="font-size:11px"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+
+                {% block content %}
+                {% endblock %}
+            </div>
+        </main>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- ===== COMMAND PALETTE MODAL (Ctrl + K) ===== -->
+    <div class="cmd-palette-backdrop" id="commandPalette" onclick="if(event.target === this) closeCommandPalette()">
+        <div class="cmd-palette-box">
+            <div class="d-flex align-items-center px-3 border-bottom" style="border-color:var(--border-subtle) !important">
+                <i class="bi bi-search text-muted fs-5 me-2"></i>
+                <input type="text" class="cmd-search-input" id="cmdSearchInput" placeholder="ຄົ້ນຫາເອກະສານ, ໝວດໝູ່, ຫຼື ແທັກ..." autocomplete="off">
+                <kbd class="search-kbd" style="cursor:pointer" onclick="closeCommandPalette()">ESC</kbd>
+            </div>
+            <div class="cmd-results-list" id="cmdSearchResults">
+                <p class="text-muted text-center py-4 my-0" style="font-size:13px">ພິມຄຳຄົ້ນຫາເອກະສານ ຫຼື ໝວດໝູ່...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== INTERACTIVE FULLSCREEN PREVIEW MODAL ===== -->
+    <div id="previewModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.85);backdrop-filter:blur(8px);z-index:2500;align-items:center;justify-content:center;padding:20px">
+        <div class="modern-card p-0 d-flex flex-column w-100" style="max-width:1100px;max-height:92vh;overflow:hidden;box-shadow:0 25px 50px rgba(0,0,0,0.5)">
+            <div class="d-flex align-items-center justify-content-between px-4 py-3 border-bottom" style="border-color:var(--border-subtle) !important;background:var(--bg-card-hover)">
+                <div class="d-flex align-items-center gap-2 text-truncate">
+                    <i class="bi bi-file-earmark-text text-primary fs-5"></i>
+                    <h5 class="m-0 text-truncate fw-bold" id="previewTitle" style="font-size:15px"></h5>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn-icon" onclick="zoomImage(20)" title="Zoom In"><i class="bi bi-zoom-in"></i></button>
+                    <button class="btn-icon" onclick="zoomImage(-20)" title="Zoom Out"><i class="bi bi-zoom-out"></i></button>
+                    <button class="btn-icon" onclick="rotateImage()" title="ໝຸນຮູບ"><i class="bi bi-arrow-clockwise"></i></button>
+                    <a id="previewDownloadBtn" href="#" class="btn-glass" title="ດາວໂຫຼດ">
+                        <i class="bi bi-download"></i> ດາວໂຫຼດ
+                    </a>
+                    <button class="btn-icon text-danger" onclick="closePreview()" title="ປິດ"><i class="bi bi-x-lg"></i></button>
+                </div>
+            </div>
+            <div id="previewBody" class="d-flex align-items-center justify-content-center flex-grow-1 overflow-auto p-0" style="min-height:500px;background:var(--bg-base)">
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 Bundle JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Custom Modern DMS Script -->
+    <script src="{% static 'js/modern-dms.js' %}"></script>
+    
+    {% block extra_scripts %}{% endblock %}
 </body>
 </html>

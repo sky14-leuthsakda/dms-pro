@@ -1,63 +1,91 @@
 {% extends 'base.html' %}
 
+{% block title %}ປະຫວັດສະບັບ: {{ document.title }} — DMS Pro{% endblock %}
+
 {% block content %}
-<div style="max-width:700px;margin:0 auto">
 
-    <div style="margin-bottom:32px">
-        <a href="/" style="font-size:13px;color:#475569;text-decoration:none;display:inline-flex;align-items:center;gap:6px;margin-bottom:16px">
-            <i class="bi bi-arrow-left"></i> ກັບໄປໜ້າຫຼັກ
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        
+        <!-- Header -->
+        <a href="/detail/{{ document.id }}/" class="btn-glass mb-3">
+            <i class="bi bi-arrow-left me-1"></i> ກັບໄປລາຍລະອຽດເອກະສານ
         </a>
-        <h1 class="page-title">
-            <i class="bi bi-clock-history me-2" style="color:#6366f1"></i>
-            ປະຫວັດສະບັບ
-        </h1>
-        <p class="page-subtitle">{{ document.title }}</p>
-    </div>
 
-    <!-- ສະບັບປັດຈຸບັນ -->
-    <div class="card-dark mb-3" style="border-left:4px solid #16a34a">
-        <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <span class="badge-category" style="background:#f0fdf4;color:#16a34a;border-color:#bbf7d0">
-                    <i class="bi bi-check-circle me-1"></i>ສະບັບປັດຈຸບັນ
-                </span>
-                <p style="font-size:13px;color:#64748b;margin-top:8px;margin-bottom:0">
-                    <i class="bi bi-person me-1"></i>{{ document.uploaded_by }}
-                    <i class="bi bi-calendar3 me-1 ms-2"></i>{{ document.updated_at|date:"d/m/Y H:i" }}
-                </p>
+                <h1 class="h4 fw-bold mb-1 d-flex align-items-center gap-2">
+                    <i class="bi bi-clock-history text-primary"></i>
+                    <span>ປະຫວັດສະບັບ (Version History)</span>
+                </h1>
+                <p class="text-muted mb-0" style="font-size:13.5px">{{ document.title }}</p>
             </div>
-            <a href="/file/{{ document.id }}/" class="btn-success-custom">
-                <i class="bi bi-download"></i> ດາວໂຫລດ
-            </a>
         </div>
-    </div>
 
-    <!-- ສະບັບເກົ່າ -->
-    {% if versions %}
-        {% for version in versions %}
-        <div class="card-dark mb-3">
-            <div style="display:flex;justify-content:space-between;align-items:center">
+        <!-- 1. Current Active Version -->
+        <div class="modern-card mb-4 p-4" style="border-left: 5px solid var(--success)">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
                 <div>
-                    <span class="badge-no-category">
-                        <i class="bi bi-file-earmark me-1"></i>ສະບັບ v{{ version.version_number }}
+                    <span class="badge-pill-custom badge-status-approved mb-2">
+                        <i class="bi bi-check-circle-fill me-1"></i> ສະບັບປັດຈຸບັນທີ່ໃຊ້ງານ
                     </span>
-                    <p style="font-size:13px;color:#64748b;margin-top:8px;margin-bottom:0">
-                        <i class="bi bi-person me-1"></i>{{ version.edited_by }}
-                        <i class="bi bi-calendar3 me-1 ms-2"></i>{{ version.created_at|date:"d/m/Y H:i" }}
-                    </p>
+                    <h5 class="fw-bold mb-1" style="font-size:15px">{{ document.filename }}</h5>
+                    <div class="text-muted" style="font-size:12.5px">
+                        <span><i class="bi bi-person me-1"></i>{{ document.uploaded_by.username }}</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="bi bi-hdd me-1"></i>{{ document.human_file_size }}</span>
+                        <span class="mx-2">•</span>
+                        <span><i class="bi bi-calendar3 me-1"></i>{{ document.updated_at|date:"d/m/Y H:i" }}</span>
+                    </div>
                 </div>
-                <a href="/version-file/{{ version.id }}/" class="btn-secondary-custom">
-                    <i class="bi bi-download"></i> ດາວໂຫລດສະບັບເກົ່າ
+                <a href="/file/{{ document.id }}/?download=1" class="btn-primary-gradient">
+                    <i class="bi bi-download me-1"></i> ດາວໂຫຼດສະບັບນີ້
                 </a>
             </div>
         </div>
-        {% endfor %}
-    {% else %}
-        <div style="text-align:center;padding:40px 20px;background:#fff;border-radius:14px;border:1px solid #e2e8f0">
-            <i class="bi bi-clock-history" style="font-size:40px;color:#cbd5e1"></i>
-            <p style="color:#94a3b8;margin-top:12px;font-size:14px">ຍັງບໍ່ມີການແກ້ໄຂ — ນີ້ຄືສະບັບທຳອິດ</p>
-        </div>
-    {% endif %}
 
+        <!-- 2. Past Versions Timeline -->
+        <h5 class="fw-bold mb-3" style="font-size:15px">
+            <i class="bi bi-hourglass-bottom text-muted me-1"></i> ສະບັບເກົ່າທີ່ຜ່ານມາ ({{ versions.count }})
+        </h5>
+
+        <div class="d-flex flex-column gap-3">
+            {% for ver in versions %}
+            <div class="modern-card p-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <div>
+                        <span class="badge-pill-custom bg-secondary text-white mb-2">
+                            ສະບັບ v{{ ver.version_number }}
+                        </span>
+                        <h5 class="fw-bold mb-1" style="font-size:14.5px">{{ ver.filename }}</h5>
+                        <div class="text-muted" style="font-size:12.5px">
+                            <span><i class="bi bi-person me-1"></i>ແກ້ໄຂໂດຍ: {{ ver.edited_by.username|default:"ບໍ່ລະບຸ" }}</span>
+                            <span class="mx-2">•</span>
+                            <span><i class="bi bi-hdd me-1"></i>{{ ver.human_file_size }}</span>
+                            <span class="mx-2">•</span>
+                            <span><i class="bi bi-calendar3 me-1"></i>{{ ver.created_at|date:"d/m/Y H:i" }}</span>
+                        </div>
+                        {% if ver.note %}
+                        <div class="mt-2 p-2 rounded-2 border" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important;font-size:12.5px">
+                            <i class="bi bi-chat-left-quote text-muted me-1"></i> <em>{{ ver.note }}</em>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <a href="/version-file/{{ ver.id }}/" class="btn-glass">
+                        <i class="bi bi-download me-1"></i> ດາວໂຫຼດ v{{ ver.version_number }}
+                    </a>
+                </div>
+            </div>
+            {% empty %}
+            <div class="modern-card text-center py-5">
+                <i class="bi bi-clock-history text-muted" style="font-size:48px"></i>
+                <h6 class="mt-3 fw-bold">ຍັງບໍ່ມີປະຫວັດການແກ້ໄຂ</h6>
+                <p class="text-muted mb-0" style="font-size:13px">ເອກະສານນີ້ຍັງຢູ່ໃນສະບັບຕົ້ນສະບັບທຳອິດ (v1)</p>
+            </div>
+            {% endfor %}
+        </div>
+
+    </div>
 </div>
+
 {% endblock %}

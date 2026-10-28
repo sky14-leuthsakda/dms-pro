@@ -1,232 +1,309 @@
 {% extends 'base.html' %}
 
+{% block title %}Dashboard & ສະຖິຕິ — DMS Pro{% endblock %}
+
 {% block content %}
 
 <!-- Header -->
-<div style="margin-bottom:32px">
-    <h1 class="page-title">
-        <i class="bi bi-grid me-2" style="color:#3b82f6"></i>
-        Dashboard
-    </h1>
-    <p class="page-subtitle">ພາບລວມລະບົບຈັດການເອກະສານ</p>
-</div>
-
-<!-- Stats Cards -->
-<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:32px">
-
-    <!-- Total Documents -->
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start">
-            <div>
-                <p style="font-size:13px;color:#64748b;margin-bottom:8px;font-weight:500">ເອກະສານທັງໝົດ</p>
-                <h2 style="font-size:32px;font-weight:700;color:#0f172a;margin:0">{{ total_documents }}</h2>
-            </div>
-            <div style="width:48px;height:48px;border-radius:12px;background:#eff6ff;display:flex;align-items:center;justify-content:center">
-                <i class="bi bi-file-earmark-text" style="color:#3b82f6;font-size:22px"></i>
-            </div>
-        </div>
-        <a href="/" style="font-size:12px;color:#3b82f6;text-decoration:none;margin-top:12px;display:block">
-            ເບິ່ງທັງໝົດ →
-        </a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-grid-1x2-fill text-primary"></i>
+            <span>Dashboard & ສະຖິຕິລະບົບ</span>
+        </h1>
+        <p class="text-muted mb-0" style="font-size:13.5px">ພາບລວມການເຄື່ອນໄຫວ, ພື້ນທີ່ຈັດເກັບ ແລະ ຂໍ້ມູນສະຖິຕິເອກະສານ</p>
     </div>
 
-    <!-- Total Users -->
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start">
-            <div>
-                <p style="font-size:13px;color:#64748b;margin-bottom:8px;font-weight:500">ຜູ້ໃຊ້ທັງໝົດ</p>
-                <h2 style="font-size:32px;font-weight:700;color:#0f172a;margin:0">{{ total_users }}</h2>
-            </div>
-            <div style="width:48px;height:48px;border-radius:12px;background:#f0fdf4;display:flex;align-items:center;justify-content:center">
-                <i class="bi bi-people" style="color:#16a34a;font-size:22px"></i>
-            </div>
-        </div>
-        <a href="/users/" style="font-size:12px;color:#16a34a;text-decoration:none;margin-top:12px;display:block">
-            ຈັດການຜູ້ໃຊ້ →
+    <div class="d-flex align-items-center gap-2">
+        <a href="/upload/" class="btn-primary-gradient">
+            <i class="bi bi-cloud-arrow-up-fill"></i> ອັບໂຫຼດເອກະສານ
         </a>
-    </div>
-
-    <!-- Total Categories -->
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start">
-            <div>
-                <p style="font-size:13px;color:#64748b;margin-bottom:8px;font-weight:500">ໝວດໝູ່ທັງໝົດ</p>
-                <h2 style="font-size:32px;font-weight:700;color:#0f172a;margin:0">{{ total_categories }}</h2>
-            </div>
-            <div style="width:48px;height:48px;border-radius:12px;background:#faf5ff;display:flex;align-items:center;justify-content:center">
-                <i class="bi bi-tag" style="color:#9333ea;font-size:22px"></i>
-            </div>
-        </div>
-        <a href="/admin/documents/category/" style="font-size:12px;color:#9333ea;text-decoration:none;margin-top:12px;display:block">
-            ຈັດການໝວດໝູ່ →
+        <a href="/audit-log/export-csv/" class="btn-glass">
+            <i class="bi bi-file-earmark-spreadsheet text-success"></i> Export CSV
         </a>
     </div>
 </div>
 
-<!-- Bottom Section -->
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+<!-- 4 KPI Stat Cards -->
+<div class="row g-3 mb-4">
+    <!-- 1. Total Documents -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div>
+                <span class="text-muted fw-semibold d-block mb-1" style="font-size:12.5px">ເອກະສານທັງໝົດ</span>
+                <h2 class="fw-bold mb-1" style="font-size:28px">{{ total_documents }}</h2>
+                <span class="badge-pill-custom badge-status-approved" style="font-size:11px">
+                    <i class="bi bi-arrow-up-right me-1"></i> +{{ uploads_this_month }} ເດືອນນີ້
+                </span>
+            </div>
+            <div class="kpi-icon-wrapper" style="background:var(--primary-light);color:var(--primary)">
+                <i class="bi bi-files"></i>
+            </div>
+        </div>
+    </div>
 
+    <!-- 2. Storage Used -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div class="w-100 me-2">
+                <span class="text-muted fw-semibold d-block mb-1" style="font-size:12.5px">ພື້ນທີ່ຈັດເກັບທີ່ໃຊ້</span>
+                <h2 class="fw-bold mb-1" style="font-size:28px">{{ storage_formatted }}</h2>
+                <div class="d-flex align-items-center gap-2 mt-2">
+                    <div class="progress flex-grow-1" style="height:6px;border-radius:3px;background:var(--border-subtle)">
+                        <div class="progress-bar bg-primary" role="progressbar" style="width: {{ storage_percentage }}%"></div>
+                    </div>
+                    <span class="text-muted" style="font-size:10.5px">{{ storage_percentage }}%</span>
+                </div>
+            </div>
+            <div class="kpi-icon-wrapper" style="background:var(--info-light);color:var(--info)">
+                <i class="bi bi-hdd-network-fill"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Total Users -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div>
+                <span class="text-muted fw-semibold d-block mb-1" style="font-size:12.5px">ຜູ້ໃຊ້ໃນລະບົບ</span>
+                <h2 class="fw-bold mb-1" style="font-size:28px">{{ total_users }}</h2>
+                <a href="/users/" class="text-muted text-decoration-none" style="font-size:11.5px">
+                    ຈັດການຜູ້ໃຊ້ <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+            <div class="kpi-icon-wrapper" style="background:var(--success-light);color:var(--success)">
+                <i class="bi bi-people-fill"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Categories & Tags -->
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="kpi-card">
+            <div>
+                <span class="text-muted fw-semibold d-block mb-1" style="font-size:12.5px">ໝວດໝູ່ & ແທັກ</span>
+                <h2 class="fw-bold mb-1" style="font-size:28px">{{ total_categories }} / {{ total_tags }}</h2>
+                <span class="text-muted" style="font-size:11.5px">
+                    {{ total_categories }} ໝວດ • {{ total_tags }} ແທັກ
+                </span>
+            </div>
+            <div class="kpi-icon-wrapper" style="background:var(--warning-light);color:var(--warning)">
+                <i class="bi bi-tags-fill"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Section -->
+<div class="row g-4 mb-4">
+    <!-- Monthly Upload Trend Chart -->
+    <div class="col-12 col-lg-8">
+        <div class="modern-card h-100 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 d-flex align-items-center gap-2" style="font-size:15px">
+                    <i class="bi bi-graph-up-arrow text-primary"></i> ແນວໂນ້ມການອັບໂຫຼດເອກະສານ (6 ເດືອນຜ່ານມາ)
+                </h5>
+                <span class="badge-pill-custom" style="background:var(--primary-light);color:var(--primary)">Monthly Trend</span>
+            </div>
+            <div style="height:280px">
+                <canvas id="monthlyTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Type Distribution Doughnut Chart -->
+    <div class="col-12 col-lg-4">
+        <div class="modern-card h-100 p-4">
+            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2" style="font-size:15px">
+                <i class="bi bi-pie-chart-fill text-primary"></i> ສັດສ່ວນປະເພດໄຟລ໌
+            </h5>
+            <div style="height:240px;position:relative" class="d-flex align-items-center justify-content-center">
+                {% if file_type_labels %}
+                <canvas id="fileTypeChart"></canvas>
+                {% else %}
+                <p class="text-muted text-center my-0">ຍັງບໍ່ມີຂໍ້ມູນ</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bottom Section: Recent Documents & Activity Log -->
+<div class="row g-4">
     <!-- Recent Documents -->
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
-        <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
-            <i class="bi bi-clock-history me-2" style="color:#3b82f6"></i>
-            ເອກະສານລ່າສຸດ
-        </h3>
-        {% for doc in recent_documents %}
-        <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9">
-            <div style="width:34px;height:34px;border-radius:8px;background:#eff6ff;display:flex;align-items:center;justify-content:center;flex-shrink:0">
-                <i class="bi bi-file-earmark-text" style="color:#3b82f6;font-size:14px"></i>
+    <div class="col-12 col-lg-6">
+        <div class="modern-card h-100 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 d-flex align-items-center gap-2" style="font-size:15px">
+                    <i class="bi bi-clock-history text-primary"></i> ເອກະສານລ່າສຸດ
+                </h5>
+                <a href="/" class="btn-glass py-1 px-2" style="font-size:12px">ເບິ່ງທັງໝົດ →</a>
             </div>
-            <div style="flex:1;min-width:0">
-                <p style="font-size:13px;font-weight:500;color:#0f172a;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-                    {{ doc.title }}
-                </p>
-                <p style="font-size:11px;color:#94a3b8;margin:0">
-                    {{ doc.created_at|date:"d/m/Y" }}
-                </p>
+
+            <div class="d-flex flex-column gap-3">
+                {% for doc in recent_documents %}
+                <div class="d-flex align-items-center justify-content-between p-2 rounded-3 border" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                    <div class="d-flex align-items-center gap-3 min-width-0">
+                        <div class="doc-icon-box" style="width:38px;height:38px;font-size:18px">
+                            <i class="bi {{ doc.file_icon }}"></i>
+                        </div>
+                        <div class="text-truncate">
+                            <a href="/detail/{{ doc.id }}/" class="fw-bold text-decoration-none d-block text-truncate" style="color:var(--text-primary);font-size:13.5px">
+                                {{ doc.title }}
+                            </a>
+                            <small class="text-muted">
+                                {{ doc.category.name|default:"ບໍ່ມີໝວດໝູ່" }} • {{ doc.human_file_size }} • {{ doc.created_at|date:"d/m/Y H:i" }}
+                            </small>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-1 flex-shrink-0 ms-2">
+                        {% if doc.is_previewable %}
+                        <button type="button" class="btn-icon" onclick="openPreview('/file/{{ doc.id }}/', '{{ doc.file_extension }}', '{{ doc.title|escapejs }}')" title="Preview">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                        {% endif %}
+                        <a href="/file/{{ doc.id }}/?download=1" class="btn-icon" title="ດາວໂຫຼດ">
+                            <i class="bi bi-download"></i>
+                        </a>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-muted text-center py-4 my-0">ຍັງບໍ່ມີເອກະສານ</p>
+                {% endfor %}
             </div>
         </div>
-        {% empty %}
-        <p style="font-size:13px;color:#94a3b8;text-align:center;padding:20px 0">ຍັງບໍ່ມີເອກະສານ</p>
-        {% endfor %}
     </div>
 
-    <!-- Recent Audit Logs -->
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
-        <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
-            <i class="bi bi-activity me-2" style="color:#3b82f6"></i>
-            ກິດຈະກຳລ່າສຸດ
-        </h3>
-        {% for log in recent_logs %}
-        <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9">
-            <div style="width:34px;height:34px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
-                {% if log.action == 'upload' %}background:#f0fdf4{% elif log.action == 'delete' %}background:#fff1f2{% elif log.action == 'login' %}background:#eff6ff{% else %}background:#fffbeb{% endif %}">
-                <i class="bi 
-                    {% if log.action == 'upload' %}bi-upload{% elif log.action == 'delete' %}bi-trash{% elif log.action == 'login' %}bi-box-arrow-in-right{% else %}bi-pencil{% endif %}"
-                   style="font-size:14px;
-                    {% if log.action == 'upload' %}color:#16a34a{% elif log.action == 'delete' %}color:#e11d48{% elif log.action == 'login' %}color:#3b82f6{% else %}color:#d97706{% endif %}">
-                </i>
+    <!-- Recent Audit Activity -->
+    <div class="col-12 col-lg-6">
+        <div class="modern-card h-100 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 d-flex align-items-center gap-2" style="font-size:15px">
+                    <i class="bi bi-activity text-primary"></i> ການເຄື່ອນໄຫວລ່າສຸດ
+                </h5>
+                <a href="/audit-log/" class="btn-glass py-1 px-2" style="font-size:12px">Audit Log →</a>
             </div>
-            <div style="flex:1;min-width:0">
-                <p style="font-size:13px;font-weight:500;color:#0f172a;margin:0">
-                    {{ log.user }} — {{ log.get_action_display }}
-                </p>
-                <p style="font-size:11px;color:#94a3b8;margin:0">
-                    {{ log.created_at|date:"d/m/Y H:i" }}
-                </p>
+
+            <div class="d-flex flex-column gap-3">
+                {% for log in recent_logs %}
+                <div class="d-flex align-items-center gap-3 p-2 rounded-3 border" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                    <div class="avatar-circle" style="width:36px;height:36px;font-size:13px">
+                        {{ log.user.username|slice:":1"|upper|default:"S" }}
+                    </div>
+                    <div class="flex-grow-1 min-width-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold" style="font-size:13px">{{ log.user.username|default:"ລະບົບ" }}</span>
+                            <span class="badge-pill-custom {% if log.action == 'upload' %}badge-status-approved{% elif log.action == 'delete' %}badge-conf-restricted{% elif log.action == 'edit' %}badge-status-draft{% else %}badge-status-review{% endif %}" style="font-size:10.5px">
+                                {{ log.get_action_display }}
+                            </span>
+                        </div>
+                        <p class="mb-0 text-muted text-truncate" style="font-size:12px">
+                            {{ log.description }}
+                        </p>
+                        <small class="text-muted" style="font-size:11px">{{ log.created_at|date:"d/m/Y H:i" }}</small>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-muted text-center py-4 my-0">ຍັງບໍ່ມີການເຄື່ອນໄຫວ</p>
+                {% endfor %}
             </div>
         </div>
-        {% empty %}
-        <p style="font-size:13px;color:#94a3b8;text-align:center;padding:20px 0">ຍັງບໍ່ມີກິດຈະກຳ</p>
-        {% endfor %}
     </div>
-
 </div>
 
-<!-- Charts -->
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+<!-- Embedded JSON Data for Chart.js -->
+{{ monthly_labels|json_script:"monthly-labels" }}
+{{ monthly_data|json_script:"monthly-data" }}
+{{ file_type_labels|json_script:"file-type-labels" }}
+{{ file_type_data|json_script:"file-type-data" }}
+{{ cat_labels|json_script:"cat-labels" }}
+{{ cat_data|json_script:"cat-data" }}
 
-    <!-- Pie Chart: ສັດສ່ວນເອກະສານແຕ່ລະໝວດໝູ່ -->
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
-        <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
-            <i class="bi bi-pie-chart me-2" style="color:#3b82f6"></i>
-            ສັດສ່ວນເອກະສານຕາມໝວດໝູ່
-        </h3>
-        {% if chart_labels %}
-        <canvas id="categoryPieChart" style="max-height:260px"></canvas>
-        {% else %}
-        <p style="font-size:13px;color:#94a3b8;text-align:center;padding:40px 0">ຍັງບໍ່ມີຂໍ້ມູນ</p>
-        {% endif %}
-    </div>
+{% endblock %}
 
-    <!-- Bar Chart: ຈຳນວນກິດຈະກຳແຕ່ລະປະເພດ -->
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px">
-        <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
-            <i class="bi bi-bar-chart-line me-2" style="color:#3b82f6"></i>
-            ຈຳນວນກິດຈະກຳຕາມປະເພດ
-        </h3>
-        {% if action_labels %}
-        <canvas id="actionBarChart" style="max-height:260px"></canvas>
-        {% else %}
-        <p style="font-size:13px;color:#94a3b8;text-align:center;padding:40px 0">ຍັງບໍ່ມີຂໍ້ມູນ</p>
-        {% endif %}
-    </div>
-
-</div>
-
-<!-- Category Stats -->
-<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;margin-top:16px">
-    <h3 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:16px">
-        <i class="bi bi-bar-chart me-2" style="color:#3b82f6"></i>
-        ເອກະສານແຕ່ລະໝວດໝູ່
-    </h3>
-    {% for stat in category_stats %}
-    <div style="margin-bottom:12px">
-        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-            <span style="font-size:13px;color:#374151;font-weight:500">{{ stat.name }}</span>
-            <span style="font-size:13px;color:#64748b">{{ stat.count }} ເອກະສານ</span>
-        </div>
-        <div style="background:#f1f5f9;border-radius:4px;height:8px;overflow:hidden">
-            <div style="height:100%;background:linear-gradient(90deg,#3b82f6,#818cf8);border-radius:4px;
-                width:{% if total_documents > 0 %}{% widthratio stat.count total_documents 100 %}%{% else %}0%{% endif %}">
-            </div>
-        </div>
-    </div>
-    {% empty %}
-    <p style="font-size:13px;color:#94a3b8;text-align:center;padding:20px 0">ຍັງບໍ່ມີໝວດໝູ່</p>
-    {% endfor %}
-</div>
-
-<!-- ຂໍ້ມູນສຳລັບ Chart.js (ຝັງເປັນ JSON, ປອດໄພ ບໍ່ຕິດບັນຫາ escape ຕົວອັກສອນພິເສດ) -->
-{{ chart_labels|json_script:"chart-labels" }}
-{{ chart_data|json_script:"chart-data" }}
-{{ action_labels|json_script:"action-labels" }}
-{{ action_data|json_script:"action-data" }}
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-    const chartLabels = JSON.parse(document.getElementById('chart-labels').textContent);
-    const chartData = JSON.parse(document.getElementById('chart-data').textContent);
-    const actionLabels = JSON.parse(document.getElementById('action-labels').textContent);
-    const actionData = JSON.parse(document.getElementById('action-data').textContent);
+    const monthlyLabels = JSON.parse(document.getElementById('monthly-labels').textContent);
+    const monthlyData = JSON.parse(document.getElementById('monthly-data').textContent);
+    const fileTypeLabels = JSON.parse(document.getElementById('file-type-labels').textContent);
+    const fileTypeData = JSON.parse(document.getElementById('file-type-data').textContent);
 
-    const pieCanvas = document.getElementById('categoryPieChart');
-    if (pieCanvas) {
-        new Chart(pieCanvas, {
-            type: 'pie',
+    // 1. Monthly Upload Trend Area Chart
+    const monthlyCanvas = document.getElementById('monthlyTrendChart');
+    if (monthlyCanvas) {
+        const ctx = monthlyCanvas.getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+        gradient.addColorStop(0, 'rgba(79, 70, 229, 0.4)');
+        gradient.addColorStop(1, 'rgba(79, 70, 229, 0.0)');
+
+        new Chart(monthlyCanvas, {
+            type: 'line',
             data: {
-                labels: chartLabels,
+                labels: monthlyLabels,
                 datasets: [{
-                    data: chartData,
-                    backgroundColor: ['#3b82f6', '#8b5cf6', '#16a34a', '#f59e0b', '#e11d48', '#06b6d4', '#84cc16'],
+                    label: 'ອັບໂຫຼດ (ເອກະສານ)',
+                    data: monthlyData,
+                    borderColor: '#4f46e5',
+                    borderWidth: 3,
+                    backgroundColor: gradient,
+                    fill: true,
+                    tension: 0.35,
+                    pointBackgroundColor: '#4f46e5',
+                    pointRadius: 4,
+                    pointHoverRadius: 6
                 }]
             },
             options: {
-                plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1, color: '#94a3b8' },
+                        grid: { color: 'rgba(226, 232, 240, 0.4)' }
+                    },
+                    x: {
+                        ticks: { color: '#94a3b8' },
+                        grid: { display: false }
+                    }
+                }
             }
         });
     }
 
-    const barCanvas = document.getElementById('actionBarChart');
-    if (barCanvas) {
-        new Chart(barCanvas, {
-            type: 'bar',
+    // 2. File Type Doughnut Chart
+    const fileTypeCanvas = document.getElementById('fileTypeChart');
+    if (fileTypeCanvas) {
+        new Chart(fileTypeCanvas, {
+            type: 'doughnut',
             data: {
-                labels: actionLabels,
+                labels: fileTypeLabels,
                 datasets: [{
-                    label: 'ຈຳນວນ',
-                    data: actionData,
-                    backgroundColor: '#3b82f6',
-                    borderRadius: 6,
+                    data: fileTypeData,
+                    backgroundColor: ['#ef4444', '#3b82f6', '#10b981', '#06b6d4', '#f59e0b', '#8b5cf6'],
+                    borderWidth: 2,
+                    borderColor: 'var(--bg-card)'
                 }]
             },
             options: {
-                plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            boxWidth: 12,
+                            font: { size: 11 }
+                        }
+                    }
+                },
+                cutout: '70%'
             }
         });
     }
 </script>
-
 {% endblock %}
-

@@ -1,79 +1,80 @@
 {% extends 'base.html' %}
 
+{% block title %}ເພີ່ມຜູ້ໃຊ້ໃໝ່ — DMS Pro{% endblock %}
+
 {% block content %}
-<div style="max-width:500px;margin:0 auto">
 
-    <!-- Header -->
-    <div style="margin-bottom:32px">
-        <a href="/users/" style="font-size:13px;color:#64748b;text-decoration:none;display:inline-flex;align-items:center;gap:6px;margin-bottom:16px">
-            <i class="bi bi-arrow-left"></i> ກັບໄປລາຍຊື່ຜູ້ໃຊ້
+<div class="row justify-content-center">
+    <div class="col-12 col-md-7 col-lg-6">
+        
+        <a href="/users/" class="btn-glass mb-3">
+            <i class="bi bi-arrow-left me-1"></i> ກັບໄປລາຍຊື່ຜູ້ໃຊ້
         </a>
-        <h1 class="page-title">
-            <i class="bi bi-person-plus me-2" style="color:#3b82f6"></i>
-            ເພີ່ມຜູ້ໃຊ້ໃໝ່
-        </h1>
-        <p class="page-subtitle">ສ້າງບັນຊີຜູ້ໃຊ້ໃໝ່ໃນລະບົບ</p>
-    </div>
 
-    <!-- Card -->
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:32px">
-
-        {% if error %}
-        <div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#e11d48">
-            <i class="bi bi-exclamation-circle me-2"></i>{{ error }}
-        </div>
-        {% endif %}
-
-        <form method="POST">
-            {% csrf_token %}
-
-            <!-- Username -->
-            <div style="margin-bottom:20px">
-                <label style="font-size:13px;font-weight:500;color:#374151;margin-bottom:8px;display:block">
-                    <i class="bi bi-person me-1"></i>ຊື່ຜູ້ໃຊ້
-                </label>
-                <input type="text" name="username" class="form-control-dark"
-                       style="width:100%" placeholder="ໃສ່ຊື່ຜູ້ໃຊ້...">
-            </div>
-
-            <!-- Email -->
-            <div style="margin-bottom:20px">
-                <label style="font-size:13px;font-weight:500;color:#374151;margin-bottom:8px;display:block">
-                    <i class="bi bi-envelope me-1"></i>Email
-                </label>
-                <input type="email" name="email" class="form-control-dark"
-                       style="width:100%" placeholder="ໃສ່ email...">
-            </div>
-
-            <!-- Password -->
-            <div style="margin-bottom:20px">
-                <label style="font-size:13px;font-weight:500;color:#374151;margin-bottom:8px;display:block">
-                    <i class="bi bi-lock me-1"></i>ລະຫັດຜ່ານ
-                </label>
-                <input type="password" name="password" class="form-control-dark"
-                       style="width:100%" placeholder="ໃສ່ລະຫັດຜ່ານ...">
-            </div>
-
-            <!-- Role -->
-            <div style="margin-bottom:28px">
-                <label style="font-size:13px;font-weight:500;color:#374151;margin-bottom:8px;display:block">
-                    <i class="bi bi-shield me-1"></i>ສິດການໃຊ້ງານ
-                </label>
-                <div style="display:flex;align-items:center;gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px">
-                    <input type="checkbox" name="is_staff" id="is_staff"
-                           style="width:16px;height:16px;accent-color:#3b82f6">
-                    <label for="is_staff" style="font-size:13px;color:#374151;cursor:pointer;margin:0">
-                        ໃຫ້ສິດ Staff (ເຂົ້າ Admin Panel ໄດ້)
-                    </label>
+        <div class="modern-card p-4 p-md-5">
+            <div class="text-center mb-4">
+                <div class="avatar-circle mx-auto mb-3" style="width:52px;height:52px;font-size:24px">
+                    <i class="bi bi-person-plus-fill"></i>
                 </div>
+                <h4 class="fw-bold mb-1">ເພີ່ມຜູ້ໃຊ້ໃໝ່</h4>
+                <p class="text-muted" style="font-size:13px">ສ້າງບັນຊີ ແລະ ກຳນົດສິດການເຂົ້າເຖິງ</p>
             </div>
 
-            <!-- Submit -->
-            <button type="submit" class="btn-primary-custom w-100"
-                    style="justify-content:center;padding:12px">
-                <i class="bi bi-person-check"></i> ສ້າງຜູ້ໃຊ້
-            </button>
-        </form>
+            {% if error %}
+            <div class="alert alert-danger d-flex align-items-center gap-2 border-0 rounded-3 mb-4" style="background:var(--danger-light);color:var(--danger);font-size:13px">
+                <i class="bi bi-exclamation-circle-fill fs-5"></i>
+                <div>{{ error }}</div>
+            </div>
+            {% endif %}
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ຊື່ຜູ້ໃຊ້ (Username) <span class="text-danger">*</span></label>
+                    <input type="text" name="username" class="modern-input w-100" placeholder="ປ້ອນຊື່ຜູ້ໃຊ້..." value="{{ username|default:'' }}" required>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <label class="form-label fw-bold" style="font-size:13px">ຊື່ (First name)</label>
+                        <input type="text" name="first_name" class="modern-input w-100" placeholder="ຊື່ແທ້..." value="{{ first_name|default:'' }}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-bold" style="font-size:13px">ນາມສະກຸນ (Last name)</label>
+                        <input type="text" name="last_name" class="modern-input w-100" placeholder="ນາມສະກຸນ..." value="{{ last_name|default:'' }}">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ອີເມວ (Email)</label>
+                    <input type="email" name="email" class="modern-input w-100" placeholder="example@domain.com" value="{{ email|default:'' }}">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ລະຫັດຜ່ານ (Password) <span class="text-danger">*</span></label>
+                    <input type="password" name="password" class="modern-input w-100" placeholder="ປ້ອນລະຫັດຜ່ານ..." required>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold" style="font-size:13px">ບົດບາດ / ສິດ (Role)</label>
+                    <select name="role" class="modern-input w-100">
+                        <option value="user">User ທົ່ວໄປ (ເບິ່ງ ແລະ ອັບໂຫຼດເອກະສານ)</option>
+                        <option value="editor">Editor (ແກ້ໄຂ ແລະ ຈັດການເອກະສານ)</option>
+                        <option value="admin">Staff Admin (ສິດຜູ້ດູແລລະບົບ)</option>
+                    </select>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between gap-3">
+                    <a href="/users/" class="btn-glass">ຍົກເລີກ</a>
+                    <button type="submit" class="btn-primary-gradient px-4 py-2">
+                        <i class="bi bi-person-plus-fill me-1"></i> ສ້າງຜູ້ໃຊ້
+                    </button>
+                </div>
+            </form>
+        </div>
+
     </div>
 </div>
+
 {% endblock %}

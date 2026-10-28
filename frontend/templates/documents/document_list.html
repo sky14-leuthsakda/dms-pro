@@ -1,180 +1,450 @@
 {% extends 'base.html' %}
 
+{% block title %}ເອກະສານທັງໝົດ — DMS Pro{% endblock %}
+
 {% block content %}
 
-<!-- Header -->
-<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px">
+<!-- ===== PAGE HEADER ===== -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h1 class="page-title">
-            <i class="bi bi-folder2-open me-2" style="color:#3b82f6"></i>
-            ເອກະສານທັງໝົດ
+        <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-folder2-open text-primary"></i>
+            <span>ເອກະສານທັງໝົດ</span>
+            <span class="badge-pill-custom" style="background:var(--primary-light);color:var(--primary);font-size:12px">
+                {{ all_count }} ລາຍການ
+            </span>
         </h1>
-        <p class="page-subtitle">ຈັດການ ແລະ ຄົ້ນຫາເອກະສານຂອງທ່ານ</p>
+        <p class="text-muted mb-0" style="font-size:13.5px">ຄົ້ນຫາ, ຈັດການ ແລະ ກວດສອບເອກະສານພາຍໃນອົງກອນ</p>
     </div>
 
     {% if can_upload %}
-    <a href="/upload/" class="btn-primary-custom">
-        <i class="bi bi-plus-lg"></i> ເພີ່ມເອກະສານ
-    </a>
+    <div class="d-flex align-items-center gap-2">
+        <a href="/categories/" class="btn-glass">
+            <i class="bi bi-folder-plus"></i> ໝວດໝູ່
+        </a>
+        <a href="/upload/" class="btn-primary-gradient">
+            <i class="bi bi-plus-lg"></i> ເພີ່ມເອກະສານໃໝ່
+        </a>
+    </div>
     {% endif %}
-
 </div>
 
-<!-- Search & Filter -->
-<form method="GET" class="mb-4">
-    <div style="display:flex;gap:10px;align-items:center">
-        <div style="position:relative;flex:2">
-            <i class="bi bi-search" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:14px"></i>
-            <input type="text" name="q" class="form-control-dark"
-                   style="padding-left:40px !important;width:100%"
-                   placeholder="ຄົ້ນຫາເອກະສານ..." value="{{ query }}">
+<!-- ===== NAVIGATION TABS ===== -->
+<div class="d-flex flex-wrap gap-2 mb-4 pb-2 border-bottom" style="border-color:var(--border-subtle) !important">
+    <a href="?tab=all" class="btn-glass {% if current_tab == 'all' or not current_tab %}active fw-bold border-primary text-primary{% endif %}">
+        <i class="bi bi-collection me-1"></i> ທັງໝົດ ({{ all_count }})
+    </a>
+    <a href="?tab=favorites" class="btn-glass {% if current_tab == 'favorites' %}active fw-bold border-warning text-warning{% endif %}">
+        <i class="bi bi-star-fill text-warning me-1"></i> ຕິດດາວ / ໂປດ (<span id="favCountBadge">{{ favorites_count }}</span>)
+    </a>
+    <a href="?tab=my_docs" class="btn-glass {% if current_tab == 'my_docs' %}active fw-bold border-primary text-primary{% endif %}">
+        <i class="bi bi-person-workspace me-1"></i> ເອກະສານຂອງຂ້ອຍ ({{ my_docs_count }})
+    </a>
+    <a href="/trash/" class="btn-glass ms-auto text-muted">
+        <i class="bi bi-trash3 me-1"></i> ຖັງຂີ້ເຫຍື້ອ ({{ trash_count }})
+    </a>
+</div>
+
+<!-- ===== SEARCH & FILTER TOOLBAR ===== -->
+<div class="modern-card mb-4 p-3">
+    <form method="GET" class="row g-2 align-items-center">
+        {% if current_tab %}
+        <input type="hidden" name="tab" value="{{ current_tab }}">
+        {% endif %}
+
+        <!-- Search Input -->
+        <div class="col-12 col-md-4">
+            <div class="input-with-icon">
+                <i class="bi bi-search"></i>
+                <input type="text" name="q" class="modern-input w-100" placeholder="ຄົ້ນຫາຊື່, ເນື້ອຫາ PDF, ແທັກ..." value="{{ query }}">
+            </div>
         </div>
-        <div style="flex:1">
-            <select name="category" class="form-select-dark" style="width:100%">
-                <option value="">ທຸກໝວດໝູ່</option>
+
+        <!-- Category Filter -->
+        <div class="col-6 col-md-2">
+            <select name="category" class="modern-input w-100" onchange="this.form.submit()">
+                <option value="">-- ທຸກໝວດໝູ່ --</option>
                 {% for cat in categories %}
-                    <option value="{{ cat.id }}"
-                        {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>
-                        {{ cat.name }}
-                    </option>
+                <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>
+                    {{ cat.name }} ({{ cat.doc_count }})
+                </option>
                 {% endfor %}
             </select>
         </div>
-        <button type="submit" class="btn-primary-custom" style="white-space:nowrap">
-            <i class="bi bi-search"></i> ຄົ້ນຫາ
-        </button>
+
+        <!-- Status Filter -->
+        <div class="col-6 col-md-2">
+            <select name="status" class="modern-input w-100" onchange="this.form.submit()">
+                <option value="">-- ທຸກສະຖານະ --</option>
+                <option value="approved" {% if selected_status == 'approved' %}selected{% endif %}>ອະນຸມັດແລ້ວ</option>
+                <option value="review" {% if selected_status == 'review' %}selected{% endif %}>ກຳລັງກວດສອບ</option>
+                <option value="draft" {% if selected_status == 'draft' %}selected{% endif %}>ຮ່າງ</option>
+                <option value="archived" {% if selected_status == 'archived' %}selected{% endif %}>ເກັບໄວ້</option>
+            </select>
+        </div>
+
+        <!-- File Type Filter -->
+        <div class="col-6 col-md-2">
+            <select name="file_type" class="modern-input w-100" onchange="this.form.submit()">
+                <option value="">-- ທຸກປະເພດໄຟລ໌ --</option>
+                <option value="pdf" {% if selected_file_type == 'pdf' %}selected{% endif %}>PDF (.pdf)</option>
+                <option value="word" {% if selected_file_type == 'word' %}selected{% endif %}>Word (.docx)</option>
+                <option value="excel" {% if selected_file_type == 'excel' %}selected{% endif %}>Excel (.xlsx)</option>
+                <option value="image" {% if selected_file_type == 'image' %}selected{% endif %}>ຮູບພາບ (Images)</option>
+                <option value="powerpoint" {% if selected_file_type == 'powerpoint' %}selected{% endif %}>PowerPoint</option>
+            </select>
+        </div>
+
+        <!-- Sort -->
+        <div class="col-6 col-md-2">
+            <select name="sort" class="modern-input w-100" onchange="this.form.submit()">
+                <option value="newest" {% if selected_sort == 'newest' %}selected{% endif %}>ໃໝ່ສຸດທຳອິດ</option>
+                <option value="oldest" {% if selected_sort == 'oldest' %}selected{% endif %}>ເກົ່າສຸດທຳອິດ</option>
+                <option value="title_asc" {% if selected_sort == 'title_asc' %}selected{% endif %}>ຊື່ (A-Z / ກ-ຮ)</option>
+                <option value="size_desc" {% if selected_sort == 'size_desc' %}selected{% endif %}>ຂະໜາດ (ໃຫຍ່-ນ້ອຍ)</option>
+                <option value="downloads" {% if selected_sort == 'downloads' %}selected{% endif %}>ດາວໂຫຼດຫຼາຍສຸດ</option>
+            </select>
+        </div>
+    </form>
+
+    <!-- Sub-row: Active Tags Filter & View Mode Switcher -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top" style="border-color:var(--border-subtle) !important">
+        <!-- Tags filter list -->
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+            <span class="text-muted me-1" style="font-size:12px"><i class="bi bi-tags me-1"></i>Tags:</span>
+            {% for t in tags %}
+            <a href="?tag={{ t.id }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}"
+               class="tag-pill {% if selected_tag == t.id|stringformat:'s' %}border-primary fw-bold text-primary{% endif %}"
+               style="text-decoration:none">
+                <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:{{ t.color }}"></span>
+                {{ t.name }}
+            </a>
+            {% empty %}
+            <span class="text-muted" style="font-size:12px">ບໍ່ມີ Tag</span>
+            {% endfor %}
+            {% if selected_tag or selected_category or selected_status or selected_file_type or query %}
+            <a href="/" class="btn-glass py-1 px-2 text-danger ms-2" style="font-size:11px">
+                <i class="bi bi-x-circle me-1"></i> ລ້າງ Filter
+            </a>
+            {% endif %}
+        </div>
+
+        <!-- View Mode Switcher (Grid vs List) -->
+        <div class="d-flex align-items-center gap-1">
+            <button class="btn-icon" id="btnViewGrid" onclick="switchViewMode('grid')" title="ສະແດງແບບ Card Grid">
+                <i class="bi bi-grid-fill"></i>
+            </button>
+            <button class="btn-icon" id="btnViewList" onclick="switchViewMode('list')" title="ສະແດງແບບ Table List">
+                <i class="bi bi-list-ul"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== BULK ACTION BAR (Hidden by default, appears when checkboxes are selected) ===== -->
+<form id="bulkActionForm" method="POST" action="/bulk-actions/">
+    {% csrf_token %}
+    <div id="bulkActionBar" class="modern-card mb-4 p-3 align-items-center justify-content-between flex-wrap gap-3"
+         style="display:none;background:var(--primary-light);border-color:var(--primary)">
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge-pill-custom bg-primary text-white">
+                ເລືອກ <span id="selectedCount">0</span> ລາຍການ
+            </span>
+            <span class="text-secondary fw-semibold" style="font-size:13px">ຈັດການຫຼາຍເອກະສານພ້ອມກັນ:</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="submit" name="bulk_action" value="download_zip" class="btn-glass">
+                <i class="bi bi-file-earmark-zip text-primary"></i> ດາວໂຫຼດ .ZIP
+            </button>
+            <button type="submit" name="bulk_action" value="trash" class="btn-glass text-danger" onclick="return confirm('ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການຍ້າຍເອກະສານທີ່ເລືອກໄປຖັງຂີ້ເຫຍື້ອ?')">
+                <i class="bi bi-trash3 text-danger"></i> ຍ້າຍໄປຖັງຂີ້ເຫຍື້ອ
+            </button>
+            <div class="dropdown">
+                <button class="btn-glass dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                    <i class="bi bi-folder-symlink"></i> ປ່ຽນໝວດໝູ່
+                </button>
+                <div class="dropdown-menu dropdown-menu-end p-2 shadow-lg" style="min-width:200px">
+                    {% for c in categories %}
+                    <button type="submit" name="bulk_action" value="category" onclick="document.getElementById('targetCategoryInput').value='{{ c.id }}'" class="dropdown-item py-2" style="font-size:13px">
+                        <i class="bi bi-folder me-2"></i> {{ c.name }}
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+            <input type="hidden" name="target_category" id="targetCategoryInput" value="">
+        </div>
+    </div>
+
+    <!-- ===== 1. GRID VIEW (CARDS) ===== -->
+    <div class="doc-grid" id="documentsGridView">
+        {% for doc in documents %}
+        <div class="doc-card">
+            <!-- Top Controls -->
+            <div class="doc-card-top">
+                <div class="d-flex align-items-center gap-2">
+                    <input type="checkbox" name="selected_docs[]" value="{{ doc.id }}" class="form-check-input doc-checkbox m-0" style="width:18px;height:18px">
+                    <div class="doc-icon-box">
+                        <i class="bi {{ doc.file_icon }}"></i>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <button type="button" class="btn-star btn-star-ajax {% if doc.id in user_favorites %}favorited{% endif %}" data-id="{{ doc.id }}" title="ຕິດດາວ / ໂປດ">
+                        <i class="bi bi-star{% if doc.id in user_favorites %}-fill text-warning{% endif %}"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button class="btn-icon border-0 bg-transparent" type="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-three-dots-vertical"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3" style="background:var(--bg-card)">
+                            <li><a class="dropdown-item py-2" href="/detail/{{ doc.id }}/" style="font-size:13px"><i class="bi bi-info-circle me-2"></i> ລາຍລະອຽດ & ຄຳເຫັນ</a></li>
+                            <li><a class="dropdown-item py-2" href="/versions/{{ doc.id }}/" style="font-size:13px"><i class="bi bi-clock-history me-2"></i> ປະຫວັດສະບັບ</a></li>
+                            <li><a class="dropdown-item py-2" href="/file/{{ doc.id }}/?download=1" style="font-size:13px"><i class="bi bi-download me-2"></i> ດາວໂຫຼດ</a></li>
+                            {% if request.user.is_staff or doc.uploaded_by == request.user %}
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li><a class="dropdown-item py-2" href="/edit/{{ doc.id }}/" style="font-size:13px"><i class="bi bi-pencil me-2 text-warning"></i> ແກ້ໄຂ</a></li>
+                            <li><a class="dropdown-item py-2 text-danger" href="/delete/{{ doc.id }}/" style="font-size:13px"><i class="bi bi-trash3 me-2"></i> ຍ້າຍໄປຖັງຂີ້ເຫຍື້ອ</a></li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card Body -->
+            <div class="doc-card-body">
+                <a href="/detail/{{ doc.id }}/" class="doc-card-title text-decoration-none" title="{{ doc.title }}">
+                    {{ doc.title }}
+                </a>
+                <p class="doc-card-desc">
+                    {{ doc.description|default:"ບໍ່ມີຄຳອະທິບາຍເພີ່ມເຕີມ" }}
+                </p>
+
+                <!-- Badges (Category, Status, Confidentiality) -->
+                <div class="d-flex align-items-center gap-1 flex-wrap mb-2">
+                    {% if doc.category %}
+                    <span class="badge-pill-custom" style="background:var(--primary-light);color:var(--primary)">
+                        <i class="bi bi-folder2 me-1"></i>{{ doc.category.name }}
+                    </span>
+                    {% endif %}
+
+                    {% if doc.status == 'approved' %}
+                    <span class="badge-pill-custom badge-status-approved"><i class="bi bi-check-circle-fill me-1"></i>ອະນຸມັດ</span>
+                    {% elif doc.status == 'review' %}
+                    <span class="badge-pill-custom badge-status-review"><i class="bi bi-hourglass-split me-1"></i>ກຳລັງກວດ</span>
+                    {% elif doc.status == 'draft' %}
+                    <span class="badge-pill-custom badge-status-draft"><i class="bi bi-pencil-fill me-1"></i>ຮ່າງ</span>
+                    {% else %}
+                    <span class="badge-pill-custom badge-status-archived">ເກັບໄວ້</span>
+                    {% endif %}
+
+                    {% if doc.confidentiality == 'confidential' %}
+                    <span class="badge-pill-custom badge-conf-confidential"><i class="bi bi-lock-fill me-1"></i>ລັບ</span>
+                    {% elif doc.confidentiality == 'restricted' %}
+                    <span class="badge-pill-custom badge-conf-restricted"><i class="bi bi-shield-slash-fill me-1"></i>ລັບທີ່ສຸດ</span>
+                    {% endif %}
+                </div>
+
+                <!-- Tags -->
+                {% if doc.tags.all %}
+                <div class="d-flex align-items-center gap-1 flex-wrap">
+                    {% for tag in doc.tags.all %}
+                    <span class="tag-pill">
+                        <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:{{ tag.color }}"></span>
+                        {{ tag.name }}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Card Footer -->
+            <div class="doc-card-footer">
+                <div class="d-flex align-items-center gap-2 text-truncate">
+                    <div class="avatar-circle" style="width:24px;height:24px;font-size:10px">
+                        {{ doc.uploaded_by.username|slice:":1"|upper }}
+                    </div>
+                    <span class="text-truncate">{{ doc.uploaded_by.username }}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span><i class="bi bi-hdd me-1"></i>{{ doc.human_file_size }}</span>
+                    <span>•</span>
+                    <span>{{ doc.created_at|date:"d/m/Y" }}</span>
+                </div>
+            </div>
+
+            <!-- Quick Action Buttons -->
+            <div class="d-flex align-items-center gap-2 mt-3 pt-2 border-top" style="border-color:var(--border-subtle) !important">
+                {% if doc.is_previewable %}
+                <button type="button" class="btn-glass flex-grow-1 justify-content-center" onclick="openPreview('/file/{{ doc.id }}/', '{{ doc.file_extension }}', '{{ doc.title|escapejs }}')">
+                    <i class="bi bi-eye"></i> Preview
+                </button>
+                {% else %}
+                <a href="/detail/{{ doc.id }}/" class="btn-glass flex-grow-1 justify-content-center">
+                    <i class="bi bi-info-circle"></i> ເບິ່ງຂໍ້ມູນ
+                </a>
+                {% endif %}
+                <a href="/file/{{ doc.id }}/?download=1" class="btn-icon" title="ດາວໂຫຼດ">
+                    <i class="bi bi-download"></i>
+                </a>
+                <a href="/versions/{{ doc.id }}/" class="btn-icon" title="ປະຫວັດສະບັບ">
+                    <i class="bi bi-clock-history"></i>
+                </a>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center py-5 modern-card">
+            <i class="bi bi-folder-x text-muted" style="font-size:56px"></i>
+            <h5 class="mt-3 fw-bold">ບໍ່ພົບເອກະສານ</h5>
+            <p class="text-muted" style="font-size:13.5px">ຍັງບໍ່ມີເອກະສານໃນໝວດໝູ່ ຫຼື ຄຳຄົ້ນຫານີ້</p>
+            {% if can_upload %}
+            <a href="/upload/" class="btn-primary-gradient mt-2">
+                <i class="bi bi-plus-lg"></i> ເພີ່ມເອກະສານໃໝ່
+            </a>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- ===== 2. LIST VIEW (TABLE) ===== -->
+    <div class="modern-table-container" id="documentsListView" style="display:none">
+        <table class="modern-table">
+            <thead>
+                <tr>
+                    <th style="width:40px">
+                        <input type="checkbox" id="selectAllDocs" class="form-check-input m-0" style="width:18px;height:18px">
+                    </th>
+                    <th>ຊື່ເອກະສານ</th>
+                    <th>ໝວດໝູ່</th>
+                    <th>ສະຖານະ</th>
+                    <th>ຂະໜາດ</th>
+                    <th>ຜູ້ອັບໂຫຼດ</th>
+                    <th>ວັນທີ</th>
+                    <th class="text-end">ຈັດການ</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for doc in documents %}
+                <tr>
+                    <td>
+                        <input type="checkbox" name="selected_docs[]" value="{{ doc.id }}" class="form-check-input doc-checkbox m-0" style="width:18px;height:18px">
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="doc-icon-box" style="width:36px;height:36px;font-size:17px">
+                                <i class="bi {{ doc.file_icon }}"></i>
+                            </div>
+                            <div>
+                                <a href="/detail/{{ doc.id }}/" class="fw-bold text-decoration-none" style="color:var(--text-primary);font-size:14px">
+                                    {{ doc.title }}
+                                </a>
+                                <div class="text-muted text-truncate" style="font-size:12px;max-width:320px">
+                                    {{ doc.description|default:"ບໍ່ມີຄຳອະທິບາຍ" }}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        {% if doc.category %}
+                        <span class="badge-pill-custom" style="background:var(--primary-light);color:var(--primary)">
+                            {{ doc.category.name }}
+                        </span>
+                        {% else %}
+                        <span class="text-muted" style="font-size:12px">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if doc.status == 'approved' %}
+                        <span class="badge-pill-custom badge-status-approved">ອະນຸມັດ</span>
+                        {% elif doc.status == 'review' %}
+                        <span class="badge-pill-custom badge-status-review">ກຳລັງກວດ</span>
+                        {% elif doc.status == 'draft' %}
+                        <span class="badge-pill-custom badge-status-draft">ຮ່າງ</span>
+                        {% else %}
+                        <span class="badge-pill-custom badge-status-archived">ເກັບໄວ້</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size:12.5px;color:var(--text-muted)">
+                        {{ doc.human_file_size }}
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="avatar-circle" style="width:24px;height:24px;font-size:10px">
+                                {{ doc.uploaded_by.username|slice:":1"|upper }}
+                            </div>
+                            <span style="font-size:13px">{{ doc.uploaded_by.username }}</span>
+                        </div>
+                    </td>
+                    <td style="font-size:12.5px;color:var(--text-muted)">
+                        {{ doc.created_at|date:"d/m/Y" }}
+                    </td>
+                    <td class="text-end">
+                        <div class="d-flex align-items-center justify-content-end gap-1">
+                            <button type="button" class="btn-star btn-star-ajax {% if doc.id in user_favorites %}favorited{% endif %}" data-id="{{ doc.id }}" title="ຕິດດາວ">
+                                <i class="bi bi-star{% if doc.id in user_favorites %}-fill text-warning{% endif %}"></i>
+                            </button>
+                            {% if doc.is_previewable %}
+                            <button type="button" class="btn-icon" onclick="openPreview('/file/{{ doc.id }}/', '{{ doc.file_extension }}', '{{ doc.title|escapejs }}')" title="Preview">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                            {% endif %}
+                            <a href="/file/{{ doc.id }}/?download=1" class="btn-icon" title="ດາວໂຫຼດ">
+                                <i class="bi bi-download"></i>
+                            </a>
+                            <a href="/detail/{{ doc.id }}/" class="btn-icon" title="ລາຍລະອຽດ">
+                                <i class="bi bi-info-circle"></i>
+                            </a>
+                            {% if request.user.is_staff or doc.uploaded_by == request.user %}
+                            <a href="/edit/{{ doc.id }}/" class="btn-icon" title="ແກ້ໄຂ">
+                                <i class="bi bi-pencil text-warning"></i>
+                            </a>
+                            <a href="/delete/{{ doc.id }}/" class="btn-icon text-danger" title="ຍ້າຍໄປຖັງຂີ້ເຫຍື້ອ">
+                                <i class="bi bi-trash3"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        ບໍ່ພົບເອກະສານ
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </form>
 
-<!-- Document List -->
-{% for document in documents %}
-<div class="card-dark mb-3">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-        <div style="display:flex;gap:16px;align-items:center">
-            <div class="file-icon-box">
-                <i class="bi bi-file-earmark-text" style="color:#3b82f6;font-size:18px"></i>
-            </div>
-            <div>
-                <h5 style="font-size:15px;font-weight:600;color:#0f172a;margin-bottom:4px">
-                    {{ document.title }}
-                </h5>
-                <p style="font-size:13px;color:#64748b;margin-bottom:8px">
-                    {{ document.description|truncatechars:80 }}
-                </p>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                    {% if document.category %}
-                        <span class="badge-category">
-                            <i class="bi bi-tag me-1"></i>{{ document.category }}
-                        </span>
-                    {% else %}
-                        <span class="badge-no-category">ບໍ່ມີໝວດໝູ່</span>
-                    {% endif %}
-                    <span style="font-size:12px;color:#94a3b8">
-                        <i class="bi bi-person me-1"></i>{{ document.uploaded_by }}
-                    </span>
-                    <span style="font-size:12px;color:#94a3b8">
-                        <i class="bi bi-calendar3 me-1"></i>{{ document.created_at|date:"d/m/Y" }}
-                    </span>
-                </div>
-            </div>
-        </div>
-        <div style="display:flex;gap:8px;flex-shrink:0">
-            {% if document.is_previewable %}
-            <button type="button" class="btn-secondary-custom"
-                    onclick="openPreview('/file/{{ document.id }}/', '{{ document.file_extension }}', '{{ document.title|escapejs }}')">
-                <i class="bi bi-eye"></i>
-            </button>
-            {% endif %}
-            <a href="/file/{{ document.id }}/" class="btn-success-custom">
-                <i class="bi bi-download"></i>
-            </a>
-             <a href="/versions/{{ document.id }}/" class="btn-secondary-custom">
-                <i class="bi bi-clock-history"></i>
-            </a>
-            {% if request.user.is_staff or document.uploaded_by == request.user %}
-            <a href="/edit/{{ document.id }}/" class="btn-warning-custom">
-                <i class="bi bi-pencil"></i>
-            </a>
-            <a href="/delete/{{ document.id }}/" class="btn-danger-custom">
-                <i class="bi bi-trash"></i>
-            </a>
-            {% endif %}
-        </div>
+<!-- ===== PAGINATION CONTROLS ===== -->
+{% if documents.has_other_pages %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 pt-3 border-top" style="border-color:var(--border-subtle) !important">
+    <div class="text-muted" style="font-size:13px">
+        ສະແດງໜ້າ {{ documents.number }} ຈາກທັງໝົດ {{ documents.paginator.num_pages }} ໜ້າ (ລວມ {{ documents.paginator.count }} ເອກະສານ)
     </div>
-</div>
-{% empty %}
-<div style="text-align:center;padding:60px 20px;background:#fff;border-radius:14px;border:1px solid #e2e8f0">
-    <i class="bi bi-folder-x" style="font-size:48px;color:#cbd5e1"></i>
-    <p style="color:#94a3b8;margin-top:16px;font-size:15px">ຍັງບໍ່ມີເອກະສານ</p>
-    <a href="/upload/" class="btn-primary-custom mt-2">
-        <i class="bi bi-plus-lg"></i> ເພີ່ມເອກະສານທຳອິດ
-    </a>
-</div>
-{% endfor %}
-
-<!-- Pagination Controls -->
- {%if documents.has_other_pages %}
- <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:24px">
-
-    {% if documents.has_previous %}
-        <a href="?page={{ documents.previous_page_number }}&q={{ query }}&category={{ selected_category }}"
-           class="btn-secondary-custom" style="padding:6px 14px">
-            <i class="bi bi-chevron-left"></i> ກ່ອນໜ້າ
+    <div class="d-flex align-items-center gap-1">
+        {% if documents.has_previous %}
+        <a href="?page={{ documents.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_status %}&status={{ selected_status }}{% endif %}{% if current_tab %}&tab={{ current_tab }}{% endif %}" class="btn-glass py-1 px-3">
+            <i class="bi bi-chevron-left me-1"></i> ກ່ອນໜ້າ
         </a>
-    {% endif %}
+        {% endif %}
 
-    <span style="font-size:13px;color:#64748b;padding:0 12px">
-        ໜ້າ {{ documents.number }} / {{ documents.paginator.num_pages }}
-    </span>
+        {% for p in documents.paginator.page_range %}
+            {% if p == documents.number %}
+            <span class="btn-primary-gradient py-1 px-3" style="cursor:default">{{ p }}</span>
+            {% elif p >= documents.number|add:"-2" and p <= documents.number|add:"2" %}
+            <a href="?page={{ p }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_status %}&status={{ selected_status }}{% endif %}{% if current_tab %}&tab={{ current_tab }}{% endif %}" class="btn-glass py-1 px-3">
+                {{ p }}
+            </a>
+            {% endif %}
+        {% endfor %}
 
-     {% if documents.has_next %}
-        <a href="?page={{ documents.next_page_number }}&q={{ query }}&category={{ selected_category }}"
-           class="btn-secondary-custom" style="padding:6px 14px">
-            ຕໍ່ໄປ <i class="bi bi-chevron-right"></i>
+        {% if documents.has_next %}
+        <a href="?page={{ documents.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_status %}&status={{ selected_status }}{% endif %}{% if current_tab %}&tab={{ current_tab }}{% endif %}" class="btn-glass py-1 px-3">
+            ຕໍ່ໄປ <i class="bi bi-chevron-right ms-1"></i>
         </a>
-    {% endif %}
-
+        {% endif %}
+    </div>
 </div>
 {% endif %}
-
-
-<!-- Preview Modal -->
-<div id="previewModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.85);z-index:1000;align-items:center;justify-content:center;padding:20px">
-    <div style="background:#fff;border-radius:16px;max-width:900px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden">
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #e2e8f0">
-            <h5 id="previewTitle" style="margin:0;font-size:15px;font-weight:600;color:#0f172a"></h5>
-            <button onclick="closePreview()" style="background:none;border:none;font-size:20px;color:#64748b;cursor:pointer">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </div>
-        <div id="previewBody" style="flex:1;overflow:auto;padding:0;display:flex;align-items:center;justify-content:center;min-height:400px">
-            <!-- ເນື້ອຫາ preview ຈະຖືກໃສ່ຢູ່ນີ້ດ້ວຍ JavaScript -->
-        </div>
-    </div>
-</div>
-
-<script>
-function openPreview(fileUrl, extension, title) {
-    const modal = document.getElementById('previewModal');
-    const body = document.getElementById('previewBody');
-    const titleEl = document.getElementById('previewTitle');
-
-    titleEl.textContent = title;
-
-    if (extension === '.pdf') {
-        body.innerHTML = `<iframe src="${fileUrl}" style="width:100%;height:75vh;border:none"></iframe>`;
-    } else {
-        // ຮູບພາບ (.jpg, .jpeg, .png)
-        body.innerHTML = `<img src="${fileUrl}" style="max-width:100%;max-height:75vh;object-fit:contain">`;
-    }
-
-    modal.style.display = 'flex';
-}
-
-function closePreview() {
-    document.getElementById('previewModal').style.display = 'none';
-    document.getElementById('previewBody').innerHTML = '';
-}
-</script>
 
 {% endblock %}

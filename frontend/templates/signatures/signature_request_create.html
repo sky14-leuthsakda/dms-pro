@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນ: {{ document.title }} — DMS Pro{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <a href="/detail/{{ document.id }}/" class="btn-glass mb-3">
+        <i class="bi bi-arrow-left me-1"></i> ກັບໄປເອກະສານ
+    </a>
+    <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+        <i class="bi bi-send-fill text-primary"></i>
+        <span>ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນ (Signature Request)</span>
+    </h1>
+    <p class="text-muted mb-0" style="font-size:13.5px">ມອບໝາຍໃຫ້ສະມາຊິກໃນທີມເຂົ້າມາກວດສອບ ແລະ ເຊັນເອກະສານດິຈິຕອນ</p>
+</div>
+
+<div class="d-flex justify-content-center">
+    <div class="w-100" style="max-width:600px">
+        <div class="modern-card">
+            
+            <div class="d-flex align-items-center gap-3 p-3 rounded-3 border mb-4" style="background:var(--bg-card-hover)">
+                <div class="doc-icon-box" style="width:40px;height:40px;font-size:20px">
+                    <i class="bi {{ document.file_icon }}"></i>
+                </div>
+                <div class="min-width-0">
+                    <h6 class="fw-bold mb-0 text-truncate" style="font-size:14px">{{ document.title }}</h6>
+                    <small class="text-muted">{{ document.filename }} ({{ document.human_file_size }})</small>
+                </div>
+            </div>
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <!-- Assign To -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" style="font-size:13px">ມອບໝາຍໃຫ້ຜູ້ເຊັນ (Assign To) <span class="text-danger">*</span></label>
+                    {{ form.assigned_to }}
+                    {% if form.assigned_to.errors %}
+                    <div class="text-danger mt-1" style="font-size:12px">{{ form.assigned_to.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Due Date -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" style="font-size:13px">ກຳນົດເວລາເຊັນ (Due Date)</label>
+                    {{ form.due_date }}
+                    {% if form.due_date.errors %}
+                    <div class="text-danger mt-1" style="font-size:12px">{{ form.due_date.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Message / Notes -->
+                <div class="mb-4">
+                    <label class="form-label fw-semibold" style="font-size:13px">ຂໍ້ຄວາມ / ຄຳແນະນຳເຖິງຜູ້ເຊັນ</label>
+                    {{ form.notes }}
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="/detail/{{ document.id }}/" class="btn-glass">ຍົກເລີກ</a>
+                    <button type="submit" class="btn-primary-gradient">
+                        <i class="bi bi-send-fill me-1"></i> ສົ່ງຄຳຮ້ອງຂໍ
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+{% endblock %}

@@ -1,53 +1,146 @@
 {% extends 'base.html' %}
 
+{% block title %}ໂປຣໄຟລ໌ & ຄວາມປອດໄພ — DMS Pro{% endblock %}
+
 {% block content %}
-<div style="max-width:600px;margin:0 auto">
 
-    <div style="margin-bottom:32px">
-        <h1 class="page-title">
-            <i class="bi bi-person-circle me-2" style="color:#6366f1"></i>
-            ໂປຣໄຟລ໌ຂອງຂ້ອຍ
-        </h1>
-        <p class="page-subtitle">ຈັດການບັນຊີ ແລະ ຄວາມປອດໄພ</p>
-    </div>
-
-    <div class="card-dark" style="padding:28px">
-        <h5 style="font-size:15px;font-weight:600;color:#0f172a;margin-bottom:4px">
-            <i class="bi bi-person me-2"></i>{{ request.user.username }}
-        </h5>
-        <p style="font-size:13px;color:#64748b;margin-bottom:24px">
-            {{ request.user.email|default:"ບໍ່ມີອີເມວ" }}
-        </p>
-
-        <hr style="border-color:#e2e8f0;margin-bottom:24px">
-
-        <h6 style="font-size:14px;font-weight:600;color:#0f172a;margin-bottom:12px">
-            <i class="bi bi-shield-lock me-2" style="color:#6366f1"></i>
-            ການຢືນຢັນຕົວຕົນ 2 ຊັ້ນ (2FA)
-        </h6>
-
-        {% if is_2fa_enabled %}
-        <div style="background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.4);border-radius:12px;padding:16px;margin-bottom:16px">
-            <p style="color:#16a34a;font-size:13px;margin:0">
-                <i class="bi bi-check-circle me-1"></i>2FA ເປີດໃຊ້ງານຢູ່ — ບັນຊີຂອງທ່ານປອດໄພຂຶ້ນ
-            </p>
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        
+        <!-- Header -->
+        <div class="d-flex align-items-center gap-3 mb-4">
+            <div class="avatar-circle" style="width:56px;height:56px;font-size:22px">
+                {{ user.username|slice:":1"|upper }}
+            </div>
+            <div>
+                <h3 class="fw-bold mb-1">{{ user.get_full_name|default:user.username }}</h3>
+                <div class="text-muted d-flex align-items-center gap-2" style="font-size:13px">
+                    <span>@{{ user.username }}</span>
+                    <span>•</span>
+                    <span>{{ user.email|default:"ບໍ່ມີອີເມວ" }}</span>
+                    <span>•</span>
+                    <span class="badge-pill-custom bg-primary text-white">
+                        {% if user.is_superuser %}Super Admin{% elif user.is_staff %}Staff Admin{% else %}Staff User{% endif %}
+                    </span>
+                </div>
+            </div>
         </div>
-        <form method="POST" action="/2fa/disable/">
-            {% csrf_token %}
-            <button type="submit" class="btn-danger-custom" style="border:1px solid #fecdd3">
-                <i class="bi bi-shield-x"></i> ປິດການໃຊ້ 2FA
-            </button>
-        </form>
-        {% else %}
-        <div style="background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.4);border-radius:12px;padding:16px;margin-bottom:16px">
-            <p style="color:#d97706;font-size:13px;margin:0">
-                <i class="bi bi-exclamation-triangle me-1"></i>2FA ຍັງບໍ່ໄດ້ເປີດໃຊ້ — ແນະນຳໃຫ້ເປີດເພື່ອຄວາມປອດໄພ
-            </p>
+
+        <!-- Profile Tabs Card -->
+        <div class="modern-card p-4 p-md-5">
+            <ul class="nav nav-tabs border-bottom mb-4" id="profileTabs" role="tablist" style="border-color:var(--border-subtle) !important">
+                <li class="nav-item">
+                    <button class="nav-link active fw-semibold" id="general-tab" data-bs-toggle="tab" data-bs-target="#generalTab" type="button">
+                        <i class="bi bi-person-lines-fill me-1"></i> ຂໍ້ມູນສ່ວນຕົວ
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-semibold" id="password-tab" data-bs-toggle="tab" data-bs-target="#passwordTab" type="button">
+                        <i class="bi bi-key-fill me-1"></i> ປ່ຽນລະຫັດຜ່ານ
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-semibold" id="security-tab" data-bs-toggle="tab" data-bs-target="#securityTab" type="button">
+                        <i class="bi bi-shield-lock-fill me-1"></i> ຄວາມປອດໄພ 2FA
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="profileTabsContent">
+                <!-- 1. General Profile Info Tab -->
+                <div class="tab-pane fade show active" id="generalTab">
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_profile">
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold" style="font-size:13px">ຊື່ (First Name)</label>
+                                <input type="text" name="first_name" class="modern-input w-100" value="{{ user.first_name }}">
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-bold" style="font-size:13px">ນາມສະກຸນ (Last Name)</label>
+                                <input type="text" name="last_name" class="modern-input w-100" value="{{ user.last_name }}">
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold" style="font-size:13px">ອີເມວ (Email Address)</label>
+                            <input type="email" name="email" class="modern-input w-100" value="{{ user.email }}">
+                        </div>
+
+                        <button type="submit" class="btn-primary-gradient px-4 py-2">
+                            <i class="bi bi-check-lg me-1"></i> ບັນທຶກຂໍ້ມູນໂປຣໄຟລ໌
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 2. Change Password Tab -->
+                <div class="tab-pane fade" id="passwordTab">
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="change_password">
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" style="font-size:13px">ລະຫັດຜ່ານເກົ່າ</label>
+                            <input type="password" name="old_password" class="modern-input w-100" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" style="font-size:13px">ລະຫັດຜ່ານໃໝ່</label>
+                            <input type="password" name="new_password1" class="modern-input w-100" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-bold" style="font-size:13px">ຢືນຢັນລະຫັດຜ່ານໃໝ່</label>
+                            <input type="password" name="new_password2" class="modern-input w-100" required>
+                        </div>
+
+                        <button type="submit" class="btn-primary-gradient px-4 py-2">
+                            <i class="bi bi-key me-1"></i> ປ່ຽນລະຫັດຜ່ານ
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 3. 2FA Security Tab -->
+                <div class="tab-pane fade" id="securityTab">
+                    <div class="p-4 rounded-3 border mb-4" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <div class="doc-icon-box" style="width:48px;height:48px;font-size:22px;background:{% if is_2fa_enabled %}var(--success-light);color:var(--success){% else %}var(--warning-light);color:var(--warning){% endif %}">
+                                <i class="bi bi-shield-{% if is_2fa_enabled %}check{% else %}exclamation{% endif %}"></i>
+                            </div>
+                            <div>
+                                <h6 class="fw-bold mb-1" style="font-size:15px">ການຢືນຢັນຕົວຕົນສອງຊັ້ນ (Two-Factor Authentication)</h6>
+                                <p class="text-muted mb-0" style="font-size:12.5px">
+                                    ເພີ່ມຄວາມປອດໄພໃຫ້ບັນຊີຂອງທ່ານດ້ວຍລະຫັດ OTP ຈາກ Google Authenticator / Microsoft Authenticator
+                                </p>
+                            </div>
+                        </div>
+
+                        {% if is_2fa_enabled %}
+                        <div class="alert alert-success border-0 rounded-3 mb-3 d-flex align-items-center gap-2" style="background:var(--success-light);color:var(--success)">
+                            <i class="bi bi-check-circle-fill fs-5"></i>
+                            <div><strong>2FA ເປີດໃຊ້ງານຢູ່:</strong> ບັນຊີຂອງທ່ານໄດ້ຮັບການປົກປ້ອງລະດັບສູງສຸດແລ້ວ</div>
+                        </div>
+                        <form method="POST" action="/2fa/disable/" onsubmit="return confirm('ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການປິດ 2FA?')">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-glass text-danger border-danger">
+                                <i class="bi bi-shield-x me-1"></i> ປິດການໃຊ້ງານ 2FA
+                            </button>
+                        </form>
+                        {% else %}
+                        <div class="alert alert-warning border-0 rounded-3 mb-3 d-flex align-items-center gap-2" style="background:var(--warning-light);color:var(--warning)">
+                            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                            <div><strong>2FA ຍັງບໍ່ໄດ້ເປີດໃຊ້:</strong> ແນະນຳໃຫ້ເປີດໃຊ້ເພື່ອປ້ອງກັນການລັອກອິນໂດຍບໍ່ໄດ້ຮັບອະນຸຍາດ</div>
+                        </div>
+                        <a href="/2fa/setup/" class="btn-primary-gradient">
+                            <i class="bi bi-shield-lock-fill me-1"></i> ເປີດໃຊ້ງານ 2FA ດຽວນີ້
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
         </div>
-        <a href="/2fa/setup/" class="btn-primary-custom">
-            <i class="bi bi-shield-check"></i> ເປີດໃຊ້ 2FA
-        </a>
-        {% endif %}
+
     </div>
 </div>
+
 {% endblock %}

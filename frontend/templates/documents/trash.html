@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+
+{% block title %}ຖັງຂີ້ເຫຍື້ອ (Trash) — DMS Pro{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-trash3-fill text-danger"></i>
+            <span>ຖັງຂີ້ເຫຍື້ອ (Recycle Bin)</span>
+            <span class="badge-pill-custom" style="background:var(--danger-light);color:var(--danger);font-size:12px">
+                {{ trash_count }} ລາຍການ
+            </span>
+        </h1>
+        <p class="text-muted mb-0" style="font-size:13.5px">ເອກະສານທີ່ຖືກລົບຊົ່ວຄາວ — ສາມາດກູ້ຄືນ ຫຼື ລົບຖາວອນໄດ້</p>
+    </div>
+
+    {% if trash_count > 0 %}
+    <form method="POST" action="/trash/empty/" onsubmit="return confirm('ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການລ້າງຖັງຂີ້ເຫຍື້ອທັງໝົດ? ຂໍ້ມູນຈະຖືກລົບຖາວອນ!')">
+        {% csrf_token %}
+        <button type="submit" class="btn-glass text-danger border-danger">
+            <i class="bi bi-fire me-1"></i> ລ້າງຖັງຂີ້ເຫຍື້ອທັງໝົດ
+        </button>
+    </form>
+    {% endif %}
+</div>
+
+<!-- Trash Items Table -->
+<div class="modern-table-container">
+    <table class="modern-table">
+        <thead>
+            <tr>
+                <th>ຊື່ເອກະສານ</th>
+                <th>ໝວດໝູ່</th>
+                <th>ຂະໜາດ</th>
+                <th>ຜູ້ອັບໂຫຼດ</th>
+                <th>ວັນທີລົບ</th>
+                <th class="text-end">ການຈັດການ</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for doc in documents %}
+            <tr>
+                <td>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="doc-icon-box" style="width:36px;height:36px;font-size:17px">
+                            <i class="bi {{ doc.file_icon }}"></i>
+                        </div>
+                        <div>
+                            <span class="fw-bold d-block" style="font-size:13.5px">{{ doc.title }}</span>
+                            <small class="text-muted">{{ doc.filename }}</small>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    {% if doc.category %}
+                    <span class="badge-pill-custom" style="background:var(--primary-light);color:var(--primary)">
+                        {{ doc.category.name }}
+                    </span>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td style="font-size:12.5px;color:var(--text-muted)">
+                    {{ doc.human_file_size }}
+                </td>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="avatar-circle" style="width:24px;height:24px;font-size:10px">
+                            {{ doc.uploaded_by.username|slice:":1"|upper }}
+                        </div>
+                        <span style="font-size:13px">{{ doc.uploaded_by.username }}</span>
+                    </div>
+                </td>
+                <td style="font-size:12.5px;color:var(--text-muted)">
+                    {{ doc.deleted_at|date:"d/m/Y H:i"|default:doc.updated_at|date:"d/m/Y H:i" }}
+                </td>
+                <td class="text-end">
+                    <div class="d-flex align-items-center justify-content-end gap-2">
+                        <a href="/restore/{{ doc.id }}/" class="btn-glass text-success" title="ກູ້ຄືນເອກະສານ">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> ກູ້ຄືນ
+                        </a>
+                        <a href="/perm-delete/{{ doc.id }}/" class="btn-glass text-danger" title="ລົບຖາວອນ">
+                            <i class="bi bi-trash3-fill"></i> ລົບຖາວອນ
+                        </a>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center py-5">
+                    <i class="bi bi-trash text-muted" style="font-size:48px"></i>
+                    <h6 class="mt-3 fw-bold">ຖັງຂີ້ເຫຍື້ອວ່າງເປົ່າ</h6>
+                    <p class="text-muted mb-0" style="font-size:13px">ບໍ່ມີເອກະສານທີ່ຖືກລົບຢູ່ໃນລະບົບ</p>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination Controls -->
+{% if documents.has_other_pages %}
+<div class="d-flex justify-content-center gap-1 mt-4">
+    {% if documents.has_previous %}
+    <a href="?page={{ documents.previous_page_number }}" class="btn-glass py-1 px-3">
+        <i class="bi bi-chevron-left me-1"></i> ກ່ອນໜ້າ
+    </a>
+    {% endif %}
+    <span class="btn-primary-gradient py-1 px-3">{{ documents.number }} / {{ documents.paginator.num_pages }}</span>
+    {% if documents.has_next %}
+    <a href="?page={{ documents.next_page_number }}" class="btn-glass py-1 px-3">
+        ຕໍ່ໄປ <i class="bi bi-chevron-right ms-1"></i>
+    </a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

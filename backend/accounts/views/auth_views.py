@@ -1,0 +1,233 @@
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import login, logout, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
+from django.http import Http404
+
+from .. import selectors
+from ..services import auth_service
+
+
+def user_login(request):
+    """ໜ້າ Login ພ້ອມ Rate Limiting Lockout ແລະ ຮອງຮັບ 2FA"""
+    if request.user.is_authenticated:
+        return redirect('document_list')
+
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+
+        # 1. Rate limiting lockout check
+        if auth_service.is_account_locked(username):
+            return render(request, 'accounts/login.html', {
+                'error': 'ບັນຊີນີ້ຖືກລັອກຊົ່ວຄາວ ເນື່ອງຈາກ login ຜິດຫຼາຍເກີນໄປ — ກະລຸນາລອງໃໝ່ພາຍຫຼັງ 15 ນາທີ'
+            })
+
+        # 2. Authenticate
+        user = auth_service.authenticate_user(request, username=username, password=password)
+        if user is not None:
+            # Login successful: clear attempts
+            auth_service.reset_login_attempts(username)
+
+            # Check 2FA
+            if auth_service.user_has_2fa_enabled(user):
+                request.session['pre_2fa_user_id'] = user.id
+                return redirect('verify_2fa')
+
+            login(request, user)
+            auth_service.log_account_action(user, 'login', request, f'{user.username} ເຂົ້າສູ່ລະບົບ')
+            messages.success(request, f'ຍິນດີຕ້ອນຮັບ, {user.username}!')
+            return redirect('document_list')
+        else:
+            # Login failed: record attempt
+            is_locked, remaining = auth_service.record_failed_attempt(username)
+            if is_locked:
+                return render(request, 'accounts/login.html', {
+                    'error': f'ທ່ານ login ຜິດຄົບ {auth_service.MAX_LOGIN_ATTEMPTS} ຄັ້ງແລ້ວ — ບັນຊີຖືກລັອກ 15 ນາທີ'
+                })
+
+            return render(request, 'accounts/login.html', {
+                'error': f'ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ (ເຫຼືອ {remaining} ຄັ້ງ ກ່ອນຖືກລັອກ)',
+                'username': username
+            })
+
+    return render(request, 'accounts/login.html')
+
+
+def user_logout(request):
+    """ອອກຈາກລະບົບ"""
+    if request.user.is_authenticated:
+        auth_service.log_account_action(request.user, 'logout', request, f'{request.user.username} ອອກຈາກລະບົບ')
+    logout(request)
+    messages.info(request, 'ທ່ານໄດ້ອອກຈາກລະບົບແລ້ວ')
+    return redirect('login')
+
+
+@staff_member_required
+def user_list(request):
+    """ລາຍການ Users ທັງໝົດ (ສຳລັບ Admin/Staff)"""
+    users = selectors.get_all_users()
+    return render(request, 'accounts/user_list.html', {'users': users})
+
+
+@staff_member_required
+def user_create(request):
+    """ສ້າງ User ໃໝ່ (Admin/Staff)"""
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        email = request.POST.get('email', '').strip()
+        password = request.POST.get('password', '')
+        role = request.POST.get('role', 'user')
+
+        if selectors.check_username_exists(username):
+            return render(request, 'accounts/user_create.html', {
+                'error': 'ຊື່ຜູ້ໃຊ້ນີ້ມີຢູ່ໃນລະບົບແລ້ວ',
+                'username': username,
+                'email': email,
+                'first_name': first_name,
+                'last_name': last_name,
+            })
+
+        auth_service.create_user_account(
+            username=username,
+            password=password,
+            email=email,
+            first_name=first_name,
+            last_name=last_name,
+            role=role
+        )
+        messages.success(request, f'ສ້າງຜູ້ໃຊ້ "{username}" ສຳເລັດແລ້ວ')
+        return redirect('user_list')
+
+    return render(request, 'accounts/user_create.html')
+
+
+@staff_member_required
+def user_delete(request, pk):
+    """ລົບ User Account"""
+    user = selectors.get_user_by_id(pk)
+    if not user:
+        raise Http404("User not found")
+
+    if request.method == 'POST':
+        success, msg = auth_service.delete_user_account(user)
+        if success:
+            messages.success(request, f'ລົບຜູ້ໃຊ້ "{msg}" ສຳເລັດແລ້ວ')
+            return redirect('user_list')
+        else:
+            messages.error(request, msg)
+            return redirect('user_list')
+
+    return render(request, 'accounts/user_confirm_delete.html', {'user': user})
+
+
+@login_required(login_url='/login/')
+def profile(request):
+    """ໜ້າໂປຣໄຟລ໌ — ຈັດການຂໍ້ມູນສ່ວນຕົວ, ປ່ຽນລະຫັດຜ່ານ, ແລະ 2FA"""
+    two_factor = selectors.get_user_two_factor(request.user)
+    is_2fa_enabled = two_factor.is_enabled if two_factor else False
+
+    password_form = PasswordChangeForm(request.user)
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'update_profile':
+            first_name = request.POST.get('first_name', '').strip()
+            last_name = request.POST.get('last_name', '').strip()
+            email = request.POST.get('email', '').strip()
+
+            auth_service.update_user_profile(
+                user=request.user,
+                first_name=first_name,
+                last_name=last_name,
+                email=email
+            )
+            messages.success(request, 'ອັບເດດຂໍ້ມູນໂປຣໄຟລ໌ສຳເລັດແລ້ວ')
+            return redirect('profile')
+
+        elif action == 'change_password':
+            password_form = PasswordChangeForm(request.user, request.POST)
+            if password_form.is_valid():
+                user = password_form.save()
+                update_session_auth_hash(request, user)
+                messages.success(request, 'ປ່ຽນລະຫັດຜ່ານສຳເລັດແລ້ວ')
+                return redirect('profile')
+            else:
+                messages.error(request, 'ກະລຸນາກວດສອບລະຫັດຜ່ານທີ່ປ້ອນໃໝ່')
+
+    return render(request, 'accounts/profile.html', {
+        'is_2fa_enabled': is_2fa_enabled,
+        'password_form': password_form,
+    })
+
+
+@login_required(login_url='/login/')
+def setup_2fa(request):
+    """ໜ້າຕັ້ງຄ່າເປີດໃຊ້ງານ 2-Factor Authentication"""
+    two_factor = auth_service.setup_user_two_factor(request.user)
+
+    if two_factor.is_enabled:
+        return redirect('profile')
+
+    if request.method == 'POST':
+        code = request.POST.get('code', '').strip()
+        if auth_service.verify_two_factor_code(two_factor, code):
+            auth_service.enable_user_two_factor(two_factor)
+            messages.success(request, 'ເປີດໃຊ້ງານ 2FA ສຳເລັດແລ້ວ!')
+            return redirect('profile')
+        else:
+            error = 'ລະຫັດ 2FA ບໍ່ຖືກຕ້ອງ — ກະລຸນາກວດສອບ ແລະ ລອງໃໝ່'
+            return render(request, 'accounts/setup_2fa.html', {
+                'error': error,
+                'qr_code': auth_service.generate_qr_base64(two_factor.get_totp_uri()),
+                'secret_key': two_factor.secret_key
+            })
+
+    return render(request, 'accounts/setup_2fa.html', {
+        'qr_code': auth_service.generate_qr_base64(two_factor.get_totp_uri()),
+        'secret_key': two_factor.secret_key
+    })
+
+
+@login_required(login_url='/login/')
+def disable_2fa(request):
+    """ປິດການໃຊ້ງານ 2FA"""
+    if request.method == 'POST':
+        auth_service.disable_user_two_factor(request.user)
+        messages.warning(request, 'ປິດການໃຊ້ງານ 2FA ຮຽບຮ້ອຍແລ້ວ')
+    return redirect('profile')
+
+
+def verify_2fa(request):
+    """ໜ້າກວດສອບລະຫັດ 2FA ຕອນ Login"""
+    user_id = request.session.get('pre_2fa_user_id')
+    if not user_id:
+        return redirect('login')
+
+    user = selectors.get_user_by_id(user_id)
+    if not user:
+        return redirect('login')
+
+    two_factor = selectors.get_user_two_factor(user)
+    if not two_factor:
+        return redirect('login')
+
+    if request.method == 'POST':
+        code = request.POST.get('code', '').strip()
+        if auth_service.verify_two_factor_code(two_factor, code):
+            del request.session['pre_2fa_user_id']
+            login(request, user)
+            auth_service.log_account_action(user, 'login', request, f'{user.username} ເຂົ້າສູ່ລະບົບ (2FA)')
+            messages.success(request, f'ຢືນຢັນ 2FA ສຳເລັດ, ຍິນດີຕ້ອນຮັບ {user.username}!')
+            return redirect('document_list')
+        else:
+            return render(request, 'accounts/verify_2fa.html', {
+                'error': 'ລະຫັດ 2FA ບໍ່ຖືກຕ້ອງ — ກະລຸນາກວດສອບໃນ App ແລ້ວລອງໃໝ່'
+            })
+
+    return render(request, 'accounts/verify_2fa.html')

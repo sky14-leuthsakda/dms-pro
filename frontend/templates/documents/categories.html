@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block title %}ຈັດການໝວດໝູ່ — DMS Pro{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-tags-fill text-primary"></i>
+            <span>ຈັດການໝວດໝູ່ (Categories)</span>
+        </h1>
+        <p class="text-muted mb-0" style="font-size:13.5px">ສ້າງ ແລະ ຈັດການໝວດໝູ່ສຳລັບຈັດລະບຽບເອກະສານ</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Add Category Form -->
+    <div class="col-12 col-lg-4">
+        <div class="modern-card p-4">
+            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2" style="font-size:15px">
+                <i class="bi bi-plus-circle-fill text-primary"></i> ເພີ່ມໝວດໝູ່ໃໝ່
+            </h5>
+
+            <form method="POST">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ຊື່ໝວດໝູ່ <span class="text-danger">*</span></label>
+                    {{ form.name }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ຄຳອະທິບາຍ</label>
+                    {{ form.description }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ໄອຄອນ (Bootstrap Icon)</label>
+                    {{ form.icon }}
+                    <small class="text-muted">ເຊັ່ນ: bi-folder2, bi-cash-stack, bi-people, bi-file-earmark-text</small>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold" style="font-size:13px">ສີປະຈຳໝວດໝູ່</label>
+                    {{ form.color }}
+                </div>
+
+                <button type="submit" class="btn-primary-gradient w-100 justify-content-center py-2">
+                    <i class="bi bi-plus-lg me-1"></i> ບັນທຶກໝວດໝູ່
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right Column: Categories List -->
+    <div class="col-12 col-lg-8">
+        <div class="row g-3">
+            {% for cat in categories %}
+            <div class="col-12 col-md-6">
+                <div class="modern-card p-3 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="doc-icon-box" style="width:38px;height:38px;font-size:18px;background:{{ cat.color }}15;color:{{ cat.color }};border-color:{{ cat.color }}30">
+                                    <i class="bi {{ cat.icon|default:'bi-folder2' }}"></i>
+                                </div>
+                                <div>
+                                    <h6 class="fw-bold mb-0" style="font-size:14.5px">{{ cat.name }}</h6>
+                                    <small class="text-muted">{{ cat.doc_count }} ເອກະສານ</small>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-1">
+                                <a href="/categories/edit/{{ cat.id }}/" class="btn-icon" title="ແກ້ໄຂ">
+                                    <i class="bi bi-pencil text-warning"></i>
+                                </a>
+                                <a href="/categories/delete/{{ cat.id }}/" class="btn-icon text-danger" title="ລົບ">
+                                    <i class="bi bi-trash3"></i>
+                                </a>
+                            </div>
+                        </div>
+                        <p class="text-muted mb-3" style="font-size:12.5px">
+                            {{ cat.description|default:"ບໍ່ມີຄຳອະທິບາຍ" }}
+                        </p>
+                    </div>
+
+                    <a href="/?category={{ cat.id }}" class="btn-glass w-100 justify-content-center" style="font-size:12.5px">
+                        <i class="bi bi-folder-check me-1"></i> ເບິ່ງເອກະສານໃນໝວດນີ້
+                    </a>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12 text-center py-5 modern-card">
+                <i class="bi bi-folder-x text-muted" style="font-size:48px"></i>
+                <h6 class="mt-3 fw-bold">ຍັງບໍ່ມີໝວດໝູ່</h6>
+                <p class="text-muted" style="font-size:13px">ເພີ່ມໝວດໝູ່ທຳອິດຂອງທ່ານຈາກຟອມດ້ານຊ້າຍ</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}

@@ -1,98 +1,166 @@
 {% extends 'base.html' %}
 
+{% block title %}Audit Log & ປະຫວັດການກະທຳ — DMS Pro{% endblock %}
+
 {% block content %}
 
 <!-- Header -->
-<div style="margin-bottom:32px">
-    <h1 class="page-title">
-        <i class="bi bi-journal-text me-2" style="color:#3b82f6"></i>
-        Audit Log
-    </h1>
-    <p class="page-subtitle">ບັນທຶກທຸກການກະທຳໃນລະບົບ</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-shield-check text-primary"></i>
+            <span>Audit Log & ປະຫວັດການເຄື່ອນໄຫວ</span>
+        </h1>
+        <p class="text-muted mb-0" style="font-size:13.5px">ບັນທຶກທຸກການກະທຳພາຍໃນລະບົບເພື່ອຄວາມປອດໄພ ແລະ ຄວາມໂປ່ງໃສ</p>
+    </div>
+
+    <a href="/audit-log/export-csv/" class="btn-primary-gradient">
+        <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Export ເປັນ CSV (Excel)
+    </a>
 </div>
 
-<!-- Table -->
-<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">
-    <table style="width:100%;border-collapse:collapse">
+<!-- Filters Bar -->
+<div class="modern-card p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-center">
+        <!-- Search -->
+        <div class="col-12 col-md-5">
+            <div class="input-with-icon">
+                <i class="bi bi-search"></i>
+                <input type="text" name="q" class="modern-input w-100" placeholder="ຄົ້ນຫາລາຍລະອຽດ, IP address, ຊື່ຜູ້ໃຊ້..." value="{{ search_query }}">
+            </div>
+        </div>
+
+        <!-- Action Filter -->
+        <div class="col-6 col-md-3">
+            <select name="action" class="modern-input w-100" onchange="this.form.submit()">
+                <option value="">-- ທຸກປະເພດການກະທຳ --</option>
+                {% for code, name in action_choices %}
+                <option value="{{ code }}" {% if selected_action == code %}selected{% endif %}>
+                    {{ name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- User Filter -->
+        <div class="col-6 col-md-3">
+            <select name="user" class="modern-input w-100" onchange="this.form.submit()">
+                <option value="">-- ທຸກຜູ້ໃຊ້ --</option>
+                {% for u in users %}
+                <option value="{{ u.id }}" {% if selected_user == u.id|stringformat:"s" %}selected{% endif %}>
+                    {{ u.username }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Submit & Reset -->
+        <div class="col-12 col-md-1 d-flex gap-1">
+            <button type="submit" class="btn-glass flex-grow-1 justify-content-center" title="ຄົ້ນຫາ">
+                <i class="bi bi-search"></i>
+            </button>
+            {% if selected_action or selected_user or search_query %}
+            <a href="/audit-log/" class="btn-icon text-danger" title="ລ້າງ Filter">
+                <i class="bi bi-x-lg"></i>
+            </a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<!-- Audit Log Table -->
+<div class="modern-table-container">
+    <table class="modern-table">
         <thead>
-            <tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0">
-                <th style="padding:14px 20px;font-size:12px;font-weight:600;color:#64748b;text-align:left">ການກະທຳ</th>
-                <th style="padding:14px 20px;font-size:12px;font-weight:600;color:#64748b;text-align:left">ຜູ້ໃຊ້</th>
-                <th style="padding:14px 20px;font-size:12px;font-weight:600;color:#64748b;text-align:left">ລາຍລະອຽດ</th>
-                <th style="padding:14px 20px;font-size:12px;font-weight:600;color:#64748b;text-align:left">IP Address</th>
-                <th style="padding:14px 20px;font-size:12px;font-weight:600;color:#64748b;text-align:left">ວັນທີ-ເວລາ</th>
+            <tr>
+                <th>ການກະທຳ</th>
+                <th>ຜູ້ໃຊ້</th>
+                <th>ເອກະສານ / ລາຍລະອຽດ</th>
+                <th>IP Address</th>
+                <th>ວັນທີ-ເວລາ</th>
             </tr>
         </thead>
         <tbody>
             {% for log in logs %}
-            <tr style="border-bottom:1px solid #f1f5f9;transition:background 0.15s"
-                onmouseover="this.style.background='#f8fafc'"
-                onmouseout="this.style.background='#fff'">
-
-                <!-- Action Badge -->
-                <td style="padding:14px 20px">
+            <tr>
+                <td>
                     {% if log.action == 'upload' %}
-                        <span style="font-size:11px;padding:4px 10px;border-radius:6px;background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;font-weight:600">
-                            <i class="bi bi-upload me-1"></i>ອັບໂຫຼດ
-                        </span>
+                    <span class="badge-pill-custom badge-status-approved"><i class="bi bi-cloud-arrow-up-fill me-1"></i>ອັບໂຫຼດ</span>
                     {% elif log.action == 'edit' %}
-                        <span style="font-size:11px;padding:4px 10px;border-radius:6px;background:#fffbeb;color:#d97706;border:1px solid #fde68a;font-weight:600">
-                            <i class="bi bi-pencil me-1"></i>ແກ້ໄຂ
-                        </span>
+                    <span class="badge-pill-custom badge-status-draft"><i class="bi bi-pencil-fill me-1"></i>ແກ້ໄຂ</span>
                     {% elif log.action == 'delete' %}
-                        <span style="font-size:11px;padding:4px 10px;border-radius:6px;background:#fff1f2;color:#e11d48;border:1px solid #fecdd3;font-weight:600">
-                            <i class="bi bi-trash me-1"></i>ລົບ
-                        </span>
+                    <span class="badge-pill-custom badge-conf-confidential"><i class="bi bi-trash3-fill me-1"></i>ລົບ (ຖັງຂີ້ເຫຍື້ອ)</span>
+                    {% elif log.action == 'perm_delete' %}
+                    <span class="badge-pill-custom badge-conf-restricted"><i class="bi bi-fire me-1"></i>ລົບຖາວອນ</span>
+                    {% elif log.action == 'restore' %}
+                    <span class="badge-pill-custom badge-status-approved"><i class="bi bi-arrow-counterclockwise me-1"></i>ກູ້ຄືນ</span>
+                    {% elif log.action == 'download' %}
+                    <span class="badge-pill-custom badge-status-review"><i class="bi bi-download me-1"></i>ດາວໂຫຼດ</span>
+                    {% elif log.action == 'share' %}
+                    <span class="badge-pill-custom badge-conf-internal"><i class="bi bi-share-fill me-1"></i>ແບ່ງປັນ</span>
+                    {% elif log.action == 'comment' %}
+                    <span class="badge-pill-custom badge-status-draft"><i class="bi bi-chat-dots-fill me-1"></i>ຄຳເຫັນ</span>
                     {% elif log.action == 'login' %}
-                        <span style="font-size:11px;padding:4px 10px;border-radius:6px;background:#eff6ff;color:#3b82f6;border:1px solid #bfdbfe;font-weight:600">
-                            <i class="bi bi-box-arrow-in-right me-1"></i>ເຂົ້າລະບົບ
-                        </span>
+                    <span class="badge-pill-custom badge-conf-internal"><i class="bi bi-box-arrow-in-right me-1"></i>ເຂົ້າລະບົບ</span>
                     {% elif log.action == 'logout' %}
-                        <span style="font-size:11px;padding:4px 10px;border-radius:6px;background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;font-weight:600">
-                            <i class="bi bi-box-arrow-right me-1"></i>ອອກລະບົບ
-                        </span>
+                    <span class="badge-pill-custom badge-status-archived"><i class="bi bi-box-arrow-right me-1"></i>ອອກລະບົບ</span>
                     {% else %}
-                        <span style="font-size:11px;padding:4px 10px;border-radius:6px;background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;font-weight:600">
-                            {{ log.action }}
-                        </span>
+                    <span class="badge-pill-custom bg-secondary text-white">{{ log.action }}</span>
                     {% endif %}
                 </td>
-
-                <!-- User -->
-                <td style="padding:14px 20px">
-                    <div style="display:flex;align-items:center;gap:8px">
-                        <div style="width:30px;height:30px;border-radius:8px;background:#eff6ff;display:flex;align-items:center;justify-content:center">
-                            <i class="bi bi-person" style="color:#3b82f6;font-size:14px"></i>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="avatar-circle" style="width:26px;height:26px;font-size:11px">
+                            {{ log.user.username|slice:":1"|upper|default:"S" }}
                         </div>
-                        <span style="font-size:13px;font-weight:500;color:#0f172a">{{ log.user }}</span>
+                        <span class="fw-semibold" style="font-size:13px">{{ log.user.username|default:"ລະບົບ (System)" }}</span>
                     </div>
                 </td>
-
-                <!-- Description -->
-                <td style="padding:14px 20px;font-size:13px;color:#64748b;max-width:300px">
-                    {{ log.description|truncatechars:60 }}
+                <td>
+                    <div style="font-size:13px;max-width:400px" class="text-truncate">
+                        {% if log.document %}
+                        <a href="/detail/{{ log.document.id }}/" class="fw-bold text-decoration-none" style="color:var(--text-primary)">
+                            {{ log.document.title }}
+                        </a>
+                        —
+                        {% endif %}
+                        <span class="text-muted">{{ log.description }}</span>
+                    </div>
                 </td>
-
-                <!-- IP -->
-                <td style="padding:14px 20px;font-size:13px;color:#94a3b8;font-family:monospace">
-                    {{ log.ip_address|default:"—" }}
+                <td>
+                    <code style="font-size:12px;color:var(--text-muted)">{{ log.ip_address|default:"—" }}</code>
                 </td>
-
-                <!-- Date -->
-                <td style="padding:14px 20px;font-size:13px;color:#64748b">
-                    {{ log.created_at|date:"d/m/Y H:i" }}
+                <td style="font-size:12.5px;color:var(--text-muted)">
+                    {{ log.created_at|date:"d/m/Y H:i:s" }}
                 </td>
             </tr>
             {% empty %}
             <tr>
-                <td colspan="5" style="padding:40px;text-align:center;color:#94a3b8;font-size:14px">
-                    <i class="bi bi-journal-x" style="font-size:32px;display:block;margin-bottom:8px"></i>
-                    ຍັງບໍ່ມີ Log
+                <td colspan="5" class="text-center py-5 text-muted">
+                    <i class="bi bi-journal-x" style="font-size:40px"></i>
+                    <h6 class="mt-2 fw-bold">ບໍ່ພົບ Audit Log</h6>
                 </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
+
+<!-- Pagination -->
+{% if logs.has_other_pages %}
+<div class="d-flex justify-content-center gap-1 mt-4">
+    {% if logs.has_previous %}
+    <a href="?page={{ logs.previous_page_number }}{% if selected_action %}&action={{ selected_action }}{% endif %}{% if selected_user %}&user={{ selected_user }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" class="btn-glass py-1 px-3">
+        <i class="bi bi-chevron-left me-1"></i> ກ່ອນໜ້າ
+    </a>
+    {% endif %}
+    <span class="btn-primary-gradient py-1 px-3">{{ logs.number }} / {{ logs.paginator.num_pages }}</span>
+    {% if logs.has_next %}
+    <a href="?page={{ logs.next_page_number }}{% if selected_action %}&action={{ selected_action }}{% endif %}{% if selected_user %}&user={{ selected_user }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" class="btn-glass py-1 px-3">
+        ຕໍ່ໄປ <i class="bi bi-chevron-right ms-1"></i>
+    </a>
+    {% endif %}
+</div>
+{% endif %}
 
 {% endblock %}
