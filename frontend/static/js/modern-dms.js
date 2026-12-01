@@ -4,11 +4,14 @@
 
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();
+    initSidebarCollapse();
     initCommandPalette();
-    initViewMode();
     initBulkSelection();
     initFavoriteStars();
     initDropzone();
+    initToastDismissal();
+    initPasswordVisibility();
+    initLoginForm();
 });
 
 /* ==============================================================================
@@ -58,42 +61,32 @@ function toggleSidebar() {
     }
 }
 
-/* ==============================================================================
-   View Mode Switcher (Grid vs List)
-   ============================================================================== */
+function initSidebarCollapse() {
+    const wrapper = document.querySelector('.app-wrapper');
+    const toggle = document.getElementById('sidebarCollapseBtn');
+    if (!wrapper || !toggle) return;
+    const icon = toggle.querySelector('i');
+    const text = toggle.querySelector('.sidebar-collapse-label');
 
-function initViewMode() {
-    const gridContainer = document.getElementById('documentsGridView');
-    const listContainer = document.getElementById('documentsListView');
-    if (!gridContainer || !listContainer) return;
+    const setCollapsed = (collapsed) => {
+        wrapper.classList.toggle('sidebar-collapsed', collapsed);
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+        const label = collapsed ? 'ຂະຫຍາຍເມນູຂ້າງ' : 'ຫຍໍ້ເມນູຂ້າງ';
+        toggle.setAttribute('aria-label', label);
+        if (text) {
+            text.textContent = collapsed ? 'ຂະຫຍາຍເມນູ' : 'ຫຍໍ້ເມນູ';
+        }
+        if (icon) {
+            icon.className = `bi ${collapsed ? 'bi-layout-sidebar-inset' : 'bi-layout-sidebar'}`;
+        }
+    };
 
-    const savedMode = localStorage.getItem('dms_view_mode') || 'grid';
-    switchViewMode(savedMode, false);
-}
-
-function switchViewMode(mode, save = true) {
-    const gridContainer = document.getElementById('documentsGridView');
-    const listContainer = document.getElementById('documentsListView');
-    const btnGrid = document.getElementById('btnViewGrid');
-    const btnList = document.getElementById('btnViewList');
-
-    if (!gridContainer || !listContainer) return;
-
-    if (mode === 'list') {
-        gridContainer.style.display = 'none';
-        listContainer.style.display = 'block';
-        if (btnList) btnList.classList.add('active');
-        if (btnGrid) btnGrid.classList.remove('active');
-    } else {
-        gridContainer.style.display = 'grid';
-        listContainer.style.display = 'none';
-        if (btnGrid) btnGrid.classList.add('active');
-        if (btnList) btnList.classList.remove('active');
-    }
-
-    if (save) {
-        localStorage.setItem('dms_view_mode', mode);
-    }
+    setCollapsed(localStorage.getItem('dms_sidebar_collapsed') === 'true');
+    toggle.addEventListener('click', () => {
+        const collapsed = !wrapper.classList.contains('sidebar-collapsed');
+        setCollapsed(collapsed);
+        localStorage.setItem('dms_sidebar_collapsed', String(collapsed));
+    });
 }
 
 /* ==============================================================================
@@ -234,7 +227,7 @@ function openPreview(fileUrl, extension, title) {
         body.innerHTML = `
             <div class="text-center py-5">
                 <i class="bi bi-file-earmark-lock text-muted" style="font-size:56px"></i>
-                <h5 class="mt-3">ບໍ່ສາມາດສະແດງ Preview ໄຟລ໌ປະເພດນີ້ໄດ້ໂດຍກົງ</h5>
+                <h5 class="mt-3">ບໍ່ສາມາດສະແດງຕົວຢ່າງໄຟລ໌ປະເພດນີ້ໄດ້ໂດຍກົງ</h5>
                 <p class="text-muted" style="font-size:13px">ກະລຸນາດາວໂຫຼດໄຟລ໌ເພື່ອເປີດດ້ວຍໂປຣແກຣມໃນເຄື່ອງຂອງທ່ານ</p>
                 <a href="${fileUrl}?download=1" class="btn-primary-gradient mt-2">
                     <i class="bi bi-download"></i> ດາວໂຫຼດໄຟລ໌
@@ -351,7 +344,7 @@ function initFavoriteStars() {
                     if (data.favorited) {
                         this.classList.add('favorited');
                         if (icon) icon.className = 'bi bi-star-fill text-warning';
-                        showToast('ຕິດດາວເອກະສານສຳເລັດ ⭐', 'success');
+                        showToast('ຕິດດາວເອກະສານສຳເລັດ', 'success');
                     } else {
                         this.classList.remove('favorited');
                         if (icon) icon.className = 'bi bi-star';
@@ -445,11 +438,17 @@ function showToast(message, type = 'info') {
         container = document.createElement('div');
         container.id = 'toastContainer';
         container.className = 'toast-container-custom';
+        container.setAttribute('aria-live', 'polite');
+        container.setAttribute('aria-relevant', 'additions');
         document.body.appendChild(container);
     }
 
     const toast = document.createElement('div');
-    toast.className = 'toast-custom';
+    const toastType = type === 'danger' || type === 'error'
+        ? 'error'
+        : (type === 'success' || type === 'warning' ? type : 'info');
+    toast.className = `toast-custom toast-${toastType}`;
+    toast.setAttribute('role', toastType === 'error' ? 'alert' : 'status');
     
     let iconHtml = '<i class="bi bi-info-circle text-primary fs-5"></i>';
     if (type === 'success') iconHtml = '<i class="bi bi-check-circle-fill text-success fs-5"></i>';
@@ -459,7 +458,7 @@ function showToast(message, type = 'info') {
     toast.innerHTML = `
         ${iconHtml}
         <div class="flex-grow-1">${message}</div>
-        <button onclick="this.parentElement.remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px">&times;</button>
+        <button type="button" class="toast-dismiss" data-toast-dismiss aria-label="ປິດ"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
     `;
 
     container.appendChild(toast);
@@ -470,6 +469,137 @@ function showToast(message, type = 'info') {
         toast.style.transition = 'all 0.3s ease';
         setTimeout(() => toast.remove(), 300);
     }, 4000);
+}
+
+function initToastDismissal() {
+    document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const dismissButton = event.target.closest('[data-toast-dismiss]');
+        if (!dismissButton) return;
+        const toast = dismissButton.closest('.toast-custom');
+        if (toast) toast.remove();
+    });
+}
+
+function initPasswordVisibility() {
+    document.querySelectorAll('[data-toggle-password]').forEach((toggle) => {
+        const input = document.getElementById(toggle.getAttribute('aria-controls'));
+        const icon = toggle.querySelector('i');
+        if (!input || !icon) return;
+
+        toggle.addEventListener('click', () => {
+            const shouldShow = input.type === 'password';
+            input.type = shouldShow ? 'text' : 'password';
+            toggle.setAttribute('aria-pressed', String(shouldShow));
+            toggle.setAttribute('aria-label', shouldShow ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ');
+            icon.className = shouldShow ? 'bi bi-eye-slash' : 'bi bi-eye';
+        });
+    });
+}
+
+function initLoginForm() {
+    const form = document.querySelector('.login-form');
+    if (!form) return;
+
+    const submitButton = form.querySelector('[type="submit"]');
+    const submitLabel = form.querySelector('[data-login-submit-label]');
+    const submitSpinner = form.querySelector('[data-login-spinner]');
+    const submitIcon = form.querySelector('[data-login-submit-icon]');
+    const serverError = document.getElementById('login-server-error');
+    const serverErrorText = document.getElementById('login-server-error-text');
+    const attemptsNote = document.getElementById('login-attempts-note');
+    const attemptsNoteText = document.getElementById('login-attempts-note-text');
+    const defaultSubmitLabel = submitLabel ? submitLabel.textContent.trim() : '';
+    let isSubmitting = false;
+
+    function setLoading(isLoading) {
+        if (submitButton) {
+            submitButton.disabled = isLoading;
+            submitButton.setAttribute('aria-busy', String(isLoading));
+        }
+        if (submitLabel) {
+            submitLabel.textContent = isLoading ? 'ກຳລັງກວດສອບ...' : defaultSubmitLabel;
+        }
+        if (submitSpinner) submitSpinner.hidden = !isLoading;
+        if (submitIcon) submitIcon.hidden = isLoading;
+    }
+
+    function clearFeedback() {
+        if (serverError) {
+            serverError.hidden = true;
+            if (serverErrorText) serverErrorText.textContent = '';
+        }
+        if (attemptsNote) {
+            attemptsNote.hidden = true;
+            if (attemptsNoteText) attemptsNoteText.textContent = '';
+        }
+        form.querySelectorAll('[data-login-credential]').forEach((input) => {
+            input.removeAttribute('aria-invalid');
+            input.removeAttribute('aria-describedby');
+        });
+        form.querySelectorAll('[data-credential-error]').forEach((error) => {
+            error.hidden = true;
+            error.textContent = '';
+        });
+    }
+
+    function showServerError(message) {
+        if (!serverError || !serverErrorText) return;
+        serverErrorText.textContent = message;
+        serverError.hidden = false;
+    }
+
+    function showCredentialError(message, attemptsRemaining) {
+        form.querySelectorAll('[data-login-credential]').forEach((input) => {
+            input.setAttribute('aria-invalid', 'true');
+            input.setAttribute('aria-describedby', `${input.id}-error`);
+        });
+        form.querySelectorAll('[data-credential-error]').forEach((error) => {
+            error.textContent = message;
+            error.hidden = false;
+        });
+        if (attemptsNote && attemptsNoteText && attemptsRemaining) {
+            attemptsNoteText.textContent = attemptsRemaining;
+            attemptsNote.hidden = false;
+        }
+    }
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (isSubmitting) return;
+        isSubmitting = true;
+        clearFeedback();
+        setLoading(true);
+
+        try {
+            const response = await fetch(form.action || window.location.href, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+            const result = await response.json();
+
+            if (response.ok && result.redirect_url) {
+                window.location.assign(result.redirect_url);
+                return;
+            }
+            if (result.credential_error) {
+                showCredentialError(result.credential_error, result.attempts_remaining);
+            } else if (result.error) {
+                showServerError(result.error);
+            } else {
+                showServerError('ລະບົບບໍ່ສາມາດປະມວນຜົນການເຂົ້າລະບົບໄດ້');
+            }
+        } catch {
+            showServerError('ບໍ່ສາມາດເຊື່ອມຕໍ່ໄດ້ — ກະລຸນາກວດສອບເຄືອຂ່າຍ ແລະ ລອງໃໝ່');
+        } finally {
+            setLoading(false);
+            isSubmitting = false;
+        }
+    });
 }
 
 function copyToClipboard(text, message = 'ຄັດລອກລິ້ງສຳເລັດແລ້ວ!') {

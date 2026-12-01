@@ -1,63 +1,115 @@
 {% extends 'base.html' %}
 
-{% block title %}ເຂົ້າສູ່ລະບົບ — DMS Pro Enterprise{% endblock %}
+{% block title %}ເຂົ້າສູ່ລະບົບ — DMS PRO{% endblock %}
+{% block main_content_class %} main-content-login{% endblock %}
 
 {% block content %}
-
-<div class="d-flex align-items-center justify-content-center" style="min-height:75vh">
-    <div class="w-100" style="max-width:420px">
-        
-        <!-- Brand Header -->
-        <div class="text-center mb-4">
-            <div class="brand-icon mx-auto mb-3" style="width:50px;height:50px;font-size:24px;border-radius:12px">
-                <i class="bi bi-folder2-open"></i>
-            </div>
-            <h2 class="fw-bold mb-1" style="font-size:23px;letter-spacing:-0.03em">DMS <span style="color:var(--primary)">Pro</span></h2>
-            <p class="text-muted" style="font-size:13px">ລະບົບຈັດການເອກະສານອົງກອນ (Enterprise DMS)</p>
+<section class="login-page row g-0">
+    <aside class="login-intro col-md-6 d-none d-md-flex" aria-labelledby="login-brand">
+        <div class="login-brand-lockup">
+            <span class="login-brand-icon" aria-hidden="true">
+                <i class="bi bi-files"></i>
+            </span>
+            <span class="login-brand-copy">
+                <span class="login-brand-name" id="login-brand">DMS <strong>PRO</strong></span>
+                <span class="login-brand-caption">ລະບົບຈັດການເອກະສານອົງກອນ</span>
+            </span>
         </div>
 
-        <!-- Login Card -->
-        <div class="modern-card p-4 p-md-5">
-            {% if error %}
-            <div class="alert alert-danger d-flex align-items-center gap-2 border-0 rounded-3 mb-4" style="background:var(--danger-light);color:var(--danger);font-size:13px">
-                <i class="bi bi-exclamation-circle-fill fs-5"></i>
-                <div>{{ error }}</div>
-            </div>
-            {% endif %}
+        <div class="login-intro-content">
+            <h1 class="login-intro-title">ຈັດການເອກະສານ<br>ໄດ້ຢ່າງງ່າຍດາຍ</h1>
+            <p class="login-intro-copy">
+                ຈັດເກັບ ຄົ້ນຫາ ແລະ ຕິດຕາມເອກະສານຂອງອົງກອນໄດ້ຢ່າງເປັນລະບົບ.
+            </p>
 
-            <form method="POST">
+            <ul class="login-feature-list">
+                <li>
+                    <span class="login-feature-icon" aria-hidden="true"><i class="bi bi-search"></i></span>
+                    <span><strong>ຄົ້ນຫາ ແລະ ຈັດໝວດໝູ່</strong><small>ກອງຕາມຊື່, ໝວດໝູ່ ແລະ ປ້າຍກຳກັບ</small></span>
+                </li>
+                <li>
+                    <span class="login-feature-icon" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
+                    <span><strong>ຕິດຕາມສະບັບເອກະສານ</strong><small>ເບິ່ງປະຫວັດ ແລະ ກູ້ຄືນໄຟລ໌ໄດ້</small></span>
+                </li>
+                <li>
+                    <span class="login-feature-icon" aria-hidden="true"><i class="bi bi-pen"></i></span>
+                    <span><strong>ເຊັນ ແລະ ກວດສອບລາຍເຊັນ</strong><small>ສົ່ງຄຳຮ້ອງຂໍ ແລະ ກວດຢືນຢັນຜ່ານລະຫັດຄິວອາ</small></span>
+                </li>
+                <li>
+                    <span class="login-feature-icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+                    <span><strong>ຄວບຄຸມສິດ ແລະ ກວດສອບ</strong><small>ກຳນົດສິດຜູ້ໃຊ້ ແລະ ເບິ່ງປະຫວັດການກະທຳ</small></span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="login-intro-footer">
+            <i class="bi bi-building-lock" aria-hidden="true"></i>
+            <span>ຈັດການເອກະສານພາຍໃນອົງກອນໃນລະບົບດຽວ</span>
+        </div>
+    </aside>
+
+    <div class="login-form-panel col-12 col-md-6">
+        <div class="login-form-content">
+            <div class="login-mobile-brand">
+                <span class="login-brand-icon" aria-hidden="true">
+                    <i class="bi bi-files"></i>
+                </span>
+                <span class="login-brand-copy">
+                    <span class="login-brand-name" id="login-mobile-brand">DMS <strong>PRO</strong></span>
+                    <span class="login-brand-caption">ລະບົບຈັດການເອກະສານອົງກອນ</span>
+                </span>
+            </div>
+
+            <div class="login-form-heading">
+                <h2>ຍິນດີຕ້ອນຮັບ</h2>
+                <p>ປ້ອນຂໍ້ມູນເພື່ອເຂົ້າສູ່ລະບົບ</p>
+            </div>
+
+            <div id="login-server-error" class="alert alert-danger d-flex align-items-center gap-2 border-0 rounded-3 mb-4 login-error" role="alert" {% if not error %}hidden{% endif %}>
+                <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                <div id="login-server-error-text">{{ error }}</div>
+            </div>
+
+            <form method="POST" class="login-form">
                 {% csrf_token %}
 
-                <!-- Username -->
-                <div class="mb-3">
-                    <label class="form-label fw-semibold" style="font-size:13px;color:var(--text-secondary)">ຊື່ຜູ້ໃຊ້ (Username)</label>
+                <div class="login-field">
+                    <label class="form-label" for="login-username">ຊື່ຜູ້ໃຊ້</label>
                     <div class="input-with-icon">
-                        <i class="bi bi-person"></i>
-                        <input type="text" name="username" class="modern-input" placeholder="ປ້ອນຊື່ຜູ້ໃຊ້..." value="{{ username|default:'' }}" required autocomplete="username" autofocus>
+                        <i class="bi bi-person" aria-hidden="true"></i>
+                        <input id="login-username" type="text" name="username" class="modern-input" placeholder="ປ້ອນຊື່ຜູ້ໃຊ້" value="{{ username|default:'' }}" required autocomplete="username" data-login-credential {% if credential_error %}aria-invalid="true" aria-describedby="login-username-error"{% endif %}>
+                    </div>
+                    <div class="login-field-error" id="login-username-error" data-credential-error {% if not credential_error %}hidden{% endif %}>{{ credential_error }}</div>
+                </div>
+
+                <div class="login-field">
+                    <label class="form-label" for="login-password">ລະຫັດຜ່ານ</label>
+                    <div class="input-with-icon">
+                        <i class="bi bi-lock" aria-hidden="true"></i>
+                        <input id="login-password" type="password" name="password" class="modern-input login-password-input" placeholder="ປ້ອນລະຫັດຜ່ານ" required autocomplete="current-password" data-login-credential {% if credential_error %}aria-invalid="true" aria-describedby="login-password-error"{% endif %}>
+                        <button type="button" class="login-password-toggle" data-toggle-password aria-controls="login-password" aria-pressed="false" aria-label="ສະແດງລະຫັດຜ່ານ">
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="login-field-error" id="login-password-error" data-credential-error {% if not credential_error %}hidden{% endif %}>{{ credential_error }}</div>
+                    <div id="login-attempts-note" class="login-attempts-box" role="status" {% if not attempts_remaining %}hidden{% endif %}>
+                        <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                        <span id="login-attempts-note-text">{{ attempts_remaining }}</span>
                     </div>
                 </div>
 
-                <!-- Password -->
-                <div class="mb-4">
-                    <label class="form-label fw-semibold" style="font-size:13px;color:var(--text-secondary)">ລະຫັດຜ່ານ (Password)</label>
-                    <div class="input-with-icon">
-                        <i class="bi bi-lock"></i>
-                        <input type="password" name="password" class="modern-input" placeholder="ປ້ອນລະຫັດຜ່ານ..." required autocomplete="current-password">
-                    </div>
-                </div>
-
-                <!-- Submit Button -->
-                <button type="submit" class="btn-primary-gradient w-100 justify-content-center py-2 fs-6">
-                    <i class="bi bi-box-arrow-in-right me-1"></i> ເຂົ້າສູ່ລະບົບ
+                <button type="submit" class="btn-primary-gradient login-submit" aria-busy="false">
+                    <span data-login-submit-label aria-live="polite">ເຂົ້າສູ່ລະບົບ</span>
+                    <span class="spinner-border spinner-border-sm login-submit-spinner" data-login-spinner aria-hidden="true" hidden></span>
+                    <i class="bi bi-arrow-right" data-login-submit-icon aria-hidden="true"></i>
                 </button>
             </form>
 
-            <div class="mt-4 pt-3 border-top text-center text-muted" style="border-color:var(--border-subtle) !important;font-size:12px">
-                <i class="bi bi-shield-check text-success me-1"></i> ລະບົບປ້ອງກັນການລັອກອິນ & ເຂົ້າລະຫັດໄຟລ໌ 256-bit
+            <div class="login-security-note">
+                <i class="bi bi-shield-check" aria-hidden="true"></i>
+                <span>ປົກປ້ອງບັນຊີ ແລະ ເອກະສານຂອງທ່ານ</span>
             </div>
         </div>
-
     </div>
-</div>
-
+</section>
 {% endblock %}

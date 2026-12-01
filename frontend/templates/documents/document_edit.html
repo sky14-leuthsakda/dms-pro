@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}ແກ້ໄຂເອກະສານ: {{ document.title }} — DMS Pro{% endblock %}
+{% block title %}ແກ້ໄຂເອກະສານ: {{ document.title }} — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -64,7 +64,7 @@
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-bold" style="font-size:13.5px">
-                            <i class="bi bi-tags text-primary me-1"></i> ປ້າຍກຳກັບ (Tags)
+                            <i class="bi bi-tags text-primary me-1"></i> ປ້າຍກຳກັບ
                         </label>
                         {{ form.tags }}
                     </div>
@@ -81,10 +81,10 @@
                 <!-- Replace File & Create New Version Section -->
                 <div class="p-3 rounded-3 border mb-4" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
                     <h6 class="fw-bold mb-2 d-flex align-items-center gap-2">
-                        <i class="bi bi-file-earmark-diff text-primary"></i> ປ່ຽນໄຟລ໌ໃໝ່ (ອັບເດດ Version)
+                        <i class="bi bi-file-earmark-diff text-primary"></i> ປ່ຽນໄຟລ໌ໃໝ່ (ສ້າງສະບັບໃໝ່)
                     </h6>
                     <p class="text-muted mb-3" style="font-size:12.5px">
-                        ໄຟລ໌ປັດຈຸບັນ: <strong>{{ document.filename }}</strong> ({{ document.human_file_size }}). ຖ້າອັບໂຫຼດໄຟລ໌ໃໝ່ທັບ, ລະບົບຈະສ້າງ Version ໃໝ່ ແລະ ເກັບໄຟລ໌ເກົ່າໄວ້ໃນປະຫວັດສະບັບອັດຕະໂນມັດ.
+                        ໄຟລ໌ປັດຈຸບັນ: <strong>{{ document.filename }}</strong> ({{ document.human_file_size }}). ຖ້າອັບໂຫຼດໄຟລ໌ໃໝ່ທັບ, ລະບົບຈະສ້າງສະບັບໃໝ່ ແລະ ເກັບໄຟລ໌ເກົ່າໄວ້ໃນປະຫວັດສະບັບອັດຕະໂນມັດ.
                     </p>
 
                     <div class="mb-3">
@@ -92,7 +92,7 @@
                     </div>
 
                     <div>
-                        <label class="form-label fw-semibold" style="font-size:12.5px">ໝາຍເຫດການອັບເດດສະບັບ (Version Note):</label>
+                        <label class="form-label fw-semibold" style="font-size:12.5px">ໝາຍເຫດການອັບເດດສະບັບ:</label>
                         <input type="text" name="version_note" class="modern-input w-100" placeholder="ເຊັ່ນ: ແກ້ໄຂຂໍ້ຄວາມໜ້າ 3, ອັບເດດຕົວເລກໃໝ່...">
                     </div>
                 </div>

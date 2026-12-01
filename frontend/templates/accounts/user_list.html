@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}ຈັດການຜູ້ໃຊ້ — DMS Pro{% endblock %}
+{% block title %}ຈັດການຜູ້ໃຊ້ — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -9,7 +9,7 @@
     <div>
         <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
             <i class="bi bi-people-fill text-primary"></i>
-            <span>ຈັດການຜູ້ໃຊ້ (User Management)</span>
+            <span>ຈັດການຜູ້ໃຊ້</span>
         </h1>
         <p class="text-muted mb-0" style="font-size:13.5px">ລາຍຊື່ ແລະ ສິດການເຂົ້າເຖິງລະບົບຂອງຜູ້ໃຊ້ທັງໝົດ</p>
     </div>
@@ -51,15 +51,15 @@
                 </td>
                 <td>
                     {% if u.is_superuser %}
-                    <span class="badge-pill-custom bg-danger text-white">Super Admin</span>
+                    <span class="badge-pill-custom bg-danger text-white">ຜູ້ດູແລສູງສຸດ</span>
                     {% elif u.is_staff %}
-                    <span class="badge-pill-custom bg-primary text-white">Staff Admin</span>
+                    <span class="badge-pill-custom bg-primary text-white">ຜູ້ດູແລລະບົບ</span>
                     {% elif u.groups.all %}
                         {% for g in u.groups.all %}
                         <span class="badge-pill-custom bg-info text-white">{{ g.name }}</span>
                         {% endfor %}
                     {% else %}
-                    <span class="badge-pill-custom badge-status-approved">User</span>
+                    <span class="badge-pill-custom badge-status-approved">ຜູ້ໃຊ້ງານ</span>
                     {% endif %}
                 </td>
                 <td>
@@ -78,7 +78,7 @@
                         <i class="bi bi-trash3-fill"></i>
                     </a>
                     {% else %}
-                    <span class="text-muted" style="font-size:12px">Protected</span>
+                    <span class="text-muted" style="font-size:12px">ບັນຊີທີ່ປົກປ້ອງໄວ້</span>
                     {% endif %}
                 </td>
             </tr>

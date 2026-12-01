@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}ຈັດການປ້າຍກຳກັບ (Tags) — DMS Pro{% endblock %}
+{% block title %}ຈັດການປ້າຍກຳກັບ — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -9,9 +9,9 @@
     <div>
         <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
             <i class="bi bi-bookmark-star-fill text-primary"></i>
-            <span>ຈັດການປ້າຍກຳກັບ (Tags)</span>
+            <span>ຈັດການປ້າຍກຳກັບ</span>
         </h1>
-        <p class="text-muted mb-0" style="font-size:13.5px">ສ້າງ ແລະ ຈັດການ Tags ສຳລັບຕິດໃຫ້ເອກະສານ</p>
+        <p class="text-muted mb-0" style="font-size:13.5px">ສ້າງ ແລະ ຈັດການປ້າຍກຳກັບສຳລັບເອກະສານ</p>
     </div>
 </div>
 
@@ -20,22 +20,22 @@
     <div class="col-12 col-lg-4">
         <div class="modern-card p-4">
             <h5 class="fw-bold mb-3 d-flex align-items-center gap-2" style="font-size:15px">
-                <i class="bi bi-plus-circle-fill text-primary"></i> ເພີ່ມ Tag ໃໝ່
+                <i class="bi bi-plus-circle-fill text-primary"></i> ເພີ່ມປ້າຍກຳກັບໃໝ່
             </h5>
 
             <form method="POST">
                 {% csrf_token %}
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="font-size:13px">ຊື່ Tag <span class="text-danger">*</span></label>
+                    <label class="form-label fw-bold" style="font-size:13px">ຊື່ປ້າຍກຳກັບ <span class="text-danger">*</span></label>
                     {{ form.name }}
                 </div>
                 <div class="mb-4">
-                    <label class="form-label fw-bold" style="font-size:13px">ສີປະຈຳ Tag</label>
+                    <label class="form-label fw-bold" style="font-size:13px">ສີປະຈຳປ້າຍກຳກັບ</label>
                     {{ form.color }}
                 </div>
 
                 <button type="submit" class="btn-primary-gradient w-100 justify-content-center py-2">
-                    <i class="bi bi-plus-lg me-1"></i> ບັນທຶກ Tag
+                    <i class="bi bi-plus-lg me-1"></i> ບັນທຶກປ້າຍກຳກັບ
                 </button>
             </form>
         </div>
@@ -44,7 +44,7 @@
     <!-- Tags List -->
     <div class="col-12 col-lg-8">
         <div class="modern-card p-4">
-            <h5 class="fw-bold mb-3" style="font-size:15px">ລາຍການ Tags ທັງໝົດ ({{ tags.count }})</h5>
+            <h5 class="fw-bold mb-3" style="font-size:15px">ປ້າຍກຳກັບທັງໝົດ ({{ tags.count }})</h5>
             
             <div class="d-flex flex-wrap gap-2">
                 {% for t in tags %}
@@ -57,7 +57,7 @@
                     </a>
                 </div>
                 {% empty %}
-                <p class="text-muted text-center py-4 my-0 w-100">ຍັງບໍ່ມີ Tag ໃດໆ</p>
+                <p class="text-muted text-center py-4 my-0 w-100">ຍັງບໍ່ມີປ້າຍກຳກັບ</p>
                 {% endfor %}
             </div>
         </div>

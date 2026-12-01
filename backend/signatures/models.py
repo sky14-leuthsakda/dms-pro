@@ -23,9 +23,9 @@ class DocumentSignature(models.Model):
     ບັນທຶກການລາຍເຊັນ Digital Signature ພ້ອມ Cryptographic Hash ແລະ ໃບຢັ້ງຢືນ Certificate
     """
     SIGNATURE_TYPE_CHOICES = [
-        ('draw', 'ແຕ້ມລາຍເຊັນ (Draw on Canvas)'),
-        ('upload', 'ອັບໂຫຼດຮູບ (Upload Image)'),
-        ('saved', 'ລາຍເຊັນທີ່ບັນທຶກໄວ້ (Saved Signature)'),
+        ('draw', 'ແຕ້ມລາຍເຊັນ'),
+        ('upload', 'ອັບໂຫຼດຮູບລາຍເຊັນ'),
+        ('saved', 'ໃຊ້ລາຍເຊັນທີ່ບັນທຶກໄວ້'),
     ]
 
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='signatures')
@@ -66,9 +66,9 @@ class SignatureRequest(models.Model):
     ຄຳຮ້ອງຂໍໃຫ້ສະມາຊິກເຂົ້າມາເຊັນເອກະສານ (Workflow Assignment)
     """
     STATUS_CHOICES = [
-        ('pending', 'ລໍຖ້າການເຊັນ (Pending)'),
-        ('signed', 'ເຊັນແລ້ວ (Signed)'),
-        ('declined', 'ປະຕິເສດ (Declined)'),
+        ('pending', 'ລໍຖ້າການເຊັນ'),
+        ('signed', 'ເຊັນແລ້ວ'),
+        ('declined', 'ປະຕິເສດ'),
     ]
 
     document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='signature_requests')

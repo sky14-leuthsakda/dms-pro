@@ -240,21 +240,28 @@ def get_dashboard_metrics():
 
     # File Type Distribution
     all_docs = Document.objects.filter(is_deleted=False).only('file')
-    type_counts = {'PDF': 0, 'Word': 0, 'Excel': 0, 'Images': 0, 'PowerPoint': 0, 'Others': 0}
+    type_counts = {
+        'PDF': 0,
+        'ເອກະສານຂໍ້ຄວາມ': 0,
+        'ຕາຕະລາງ': 0,
+        'ຮູບພາບ': 0,
+        'ງານນຳສະເໜີ': 0,
+        'ອື່ນໆ': 0,
+    }
     for doc in all_docs:
         ext = doc.file_extension()
         if ext == '.pdf':
             type_counts['PDF'] += 1
         elif ext in ['.doc', '.docx']:
-            type_counts['Word'] += 1
+            type_counts['ເອກະສານຂໍ້ຄວາມ'] += 1
         elif ext in ['.xls', '.xlsx']:
-            type_counts['Excel'] += 1
+            type_counts['ຕາຕະລາງ'] += 1
         elif ext in ['.jpg', '.jpeg', '.png']:
-            type_counts['Images'] += 1
+            type_counts['ຮູບພາບ'] += 1
         elif ext in ['.ppt', '.pptx']:
-            type_counts['PowerPoint'] += 1
+            type_counts['ງານນຳສະເໜີ'] += 1
         else:
-            type_counts['Others'] += 1
+            type_counts['ອື່ນໆ'] += 1
 
     # Monthly trends (Past 6 months)
     monthly_labels = []
@@ -267,7 +274,7 @@ def get_dashboard_metrics():
         else:
             m_end = target_month_date.replace(month=target_month_date.month + 1, day=1) - timedelta(seconds=1)
 
-        month_name = m_start.strftime('%b %Y')
+        month_name = m_start.strftime('%m/%Y')
         count = Document.objects.filter(created_at__range=(m_start, m_end)).count()
         monthly_labels.append(month_name)
         monthly_data.append(count)

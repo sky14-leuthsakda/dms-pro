@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}ແບ່ງປັນເອກະສານ: {{ document.title }} — DMS Pro{% endblock %}
+{% block title %}ແບ່ງປັນເອກະສານ: {{ document.title }} — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -23,7 +23,7 @@
             </a>
             {% else %}
             <span class="badge-pill-custom badge-status-review">
-                <i class="bi bi-eye me-1"></i> ອະນຸຍາດສະເພາະເບິ່ງເທົ່ານັ້ນ (View Only)
+                <i class="bi bi-eye me-1"></i> ອະນຸຍາດສະເພາະເບິ່ງເທົ່ານັ້ນ
             </span>
             {% endif %}
         </div>
@@ -31,7 +31,7 @@
         <!-- Preview Frame -->
         <div class="modern-card p-0 overflow-hidden">
             <div class="d-flex align-items-center justify-content-between px-4 py-3 border-bottom" style="background:var(--bg-card-hover)">
-                <span class="fw-bold" style="font-size:14px"><i class="bi bi-file-earmark-text text-primary me-1"></i> Preview</span>
+                <span class="fw-bold" style="font-size:14px"><i class="bi bi-file-earmark-text text-primary me-1"></i> ຕົວຢ່າງເອກະສານ</span>
                 <span class="text-muted" style="font-size:12px">ໝົດອາຍຸ: {{ share.expires_at|date:"d/m/Y H:i"|default:"ບໍ່ມີກຳນົດ" }}</span>
             </div>
             <div class="p-0 d-flex align-items-center justify-content-center" style="min-height:500px;background:var(--bg-base)">

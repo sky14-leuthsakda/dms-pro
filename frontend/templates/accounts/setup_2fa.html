@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}ຕັ້ງຄ່າ 2FA — DMS Pro{% endblock %}
+{% block title %}ຕັ້ງຄ່າ 2FA — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -16,7 +16,7 @@
                 <i class="bi bi-qr-code-scan"></i>
             </div>
             <h4 class="fw-bold mb-1">ເປີດໃຊ້ງານ 2FA</h4>
-            <p class="text-muted mb-4" style="font-size:13px">Scan QR code ດ້ວຍແອັບ Google Authenticator ຫຼື Authenticator App</p>
+            <p class="text-muted mb-4" style="font-size:13px">ສະແກນລະຫັດ QR ດ້ວຍແອັບ Google Authenticator ຫຼື ແອັບສ້າງລະຫັດ</p>
 
             {% if error %}
             <div class="alert alert-danger d-flex align-items-center gap-2 border-0 rounded-3 mb-4 text-start" style="background:var(--danger-light);color:var(--danger);font-size:13px">
@@ -27,12 +27,12 @@
 
             <!-- QR Code Card -->
             <div class="p-3 rounded-3 border d-inline-block mb-3" style="background:#ffffff;border-color:var(--border-subtle) !important">
-                <img src="data:image/png;base64,{{ qr_code }}" alt="2FA QR Code" style="width:200px;height:200px;display:block">
+                <img src="data:image/png;base64,{{ qr_code }}" alt="ລະຫັດ QR ສຳລັບ 2FA" style="width:200px;height:200px;display:block">
             </div>
 
             {% if secret_key %}
             <div class="mb-4">
-                <small class="text-muted d-block mb-1" style="font-size:11.5px">ຫຼື ປ້ອນ Secret Key ດ້ວຍຕົນເອງ:</small>
+                <small class="text-muted d-block mb-1" style="font-size:11.5px">ຫຼື ປ້ອນລະຫັດລັບດ້ວຍຕົນເອງ:</small>
                 <code class="p-2 rounded-2 border d-inline-block fw-bold" style="background:var(--bg-card-hover);color:var(--primary);letter-spacing:2px">
                     {{ secret_key }}
                 </code>

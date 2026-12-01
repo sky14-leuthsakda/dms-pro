@@ -47,7 +47,7 @@
 
 - **Backend:** Python 3.12+, Django 5.2, PostgreSQL
 - **Security:** Cryptography (Fernet AES-128-CBC/HMAC-SHA256), PyOTP, python-dotenv
-- **Frontend:** Django Templates, Vanilla CSS Design System, Bootstrap 5.3 Icons, Chart.js 4
+- **Frontend:** Django Templates, Vanilla CSS Design System, Lexend + Noto Sans Lao, Bootstrap 5.3 Icons, Chart.js 4
 - **PDF & File Processing:** pypdf, Pillow, qrcode
 
 ---

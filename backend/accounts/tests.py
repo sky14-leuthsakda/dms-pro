@@ -1,3 +1,5 @@
+import uuid
+
 from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from . import selectors
@@ -34,6 +36,45 @@ class AccountsTestCase(TestCase):
 
         # Reset attempts
         auth_service.reset_login_attempts(username)
+
+    def test_ajax_login_failure_returns_generic_error_without_echoing_password(self):
+        password = 'IncorrectPassword123!'
+        response = self.client.post(
+            '/login/',
+            {'username': self.user.username, 'password': password},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('credential_error', response.json())
+        self.assertNotIn(password, response.content.decode())
+
+    def test_ajax_login_lockout_keeps_rate_limit_error(self):
+        username = f'locked_{uuid.uuid4().hex}'
+        response = None
+
+        for _ in range(auth_service.MAX_LOGIN_ATTEMPTS):
+            response = self.client.post(
+                '/login/',
+                {'username': username, 'password': 'wrong'},
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+
+        self.assertEqual(response.status_code, 429)
+        self.assertIn('ຖືກລັອກ', response.json()['error'])
+
+    def test_login_and_logout_show_success_messages(self):
+        login_response = self.client.post(
+            '/login/',
+            {'username': self.user.username, 'password': 'SecretPassword123!'},
+            follow=True,
+        )
+        self.assertContains(login_response, 'ເຂົ້າສູ່ລະບົບສຳເລັດ')
+        self.assertContains(login_response, 'toast-success')
+
+        logout_response = self.client.get('/logout/', follow=True)
+        self.assertContains(logout_response, 'ອອກຈາກລະບົບສຳເລັດ')
+        self.assertContains(logout_response, 'toast-success')
 
     def test_two_factor_setup_service(self):
         two_factor = auth_service.setup_user_two_factor(self.user)

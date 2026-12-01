@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Digital Signatures — DMS Pro{% endblock %}
+{% block title %}ລາຍເຊັນດິຈິຕອນ — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -10,9 +10,9 @@
     <div>
         <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
             <i class="bi bi-pen text-primary"></i>
-            <span>ລະບົບລາຍເຊັນດິຈິຕອນ (Digital Signatures)</span>
+            <span>ລະບົບລາຍເຊັນດິຈິຕອນ</span>
         </h1>
-        <p class="text-muted mb-0" style="font-size:13.5px">ຈັດການການເຊັນເອກະສານ, ໃບຢັ້ງຢືນ Certificate ແລະ Cryptographic Verification</p>
+        <p class="text-muted mb-0" style="font-size:13.5px">ຈັດການການເຊັນເອກະສານ, ໃບຢັ້ງຢືນ ແລະ ການກວດສອບຄວາມຖືກຕ້ອງ</p>
     </div>
 
     <div class="d-flex align-items-center gap-2">
@@ -129,7 +129,7 @@
                         <tr>
                             <th>ເອກະສານ</th>
                             <th>ຕຳແໜ່ງຜູ້ເຊັນ</th>
-                            <th>ເລກໃບຢັ້ງຢືນ (Certificate ID)</th>
+                            <th>ເລກໃບຢັ້ງຢືນ</th>
                             <th>ວັນທີເຊັນ</th>
                             <th class="text-end">ກວດສອບ</th>
                         </tr>
@@ -231,11 +231,11 @@
             <div class="col-12 col-lg-7">
                 <div class="modern-card">
                     <h5 class="fw-bold mb-2" style="font-size:15px">ແຕ້ມລາຍເຊັນປະຈຳຕົວຂອງທ່ານ</h5>
-                    <p class="text-muted mb-3" style="font-size:13px">ບັນທຶກລາຍເຊັນໄວ້ໃຊ້ເຊັນເອກະສານແບບ 1-Click ໂດຍບໍ່ຕ້ອງແຕ້ມໃໝ່ທຸກຄັ້ງ</p>
+                    <p class="text-muted mb-3" style="font-size:13px">ບັນທຶກລາຍເຊັນໄວ້ເພື່ອເຊັນເອກະສານໄດ້ໃນຄັ້ງດຽວ ໂດຍບໍ່ຕ້ອງແຕ້ມໃໝ່ທຸກຄັ້ງ</p>
 
                     <div class="mb-3">
                         <label class="form-label fw-semibold" style="font-size:13px">ຕຳແໜ່ງປະຈຳຕົວຜູ້ເຊັນ</label>
-                        <input type="text" id="savedTitleInput" class="modern-input" placeholder="ຕົວຢ່າງ: Managing Director / Head of Finance" value="{{ saved_sig.title|default:'' }}">
+                        <input type="text" id="savedTitleInput" class="modern-input" placeholder="ຕົວຢ່າງ: ຜູ້ອຳນວຍການ / ຫົວໜ້າຝ່າຍການເງິນ" value="{{ saved_sig.title|default:'' }}">
                     </div>
 
                     <div class="signature-pad-container mb-3">
@@ -250,7 +250,7 @@
                             </div>
                             <div class="d-flex gap-2">
                                 <button type="button" class="btn-glass py-1 px-2" style="font-size:12px" onclick="sigPad.undo()">
-                                    <i class="bi bi-arrow-counterclockwise"></i> Undo
+                                    <i class="bi bi-arrow-counterclockwise"></i> ຍ້ອນກັບ
                                 </button>
                                 <button type="button" class="btn-glass py-1 px-2 text-danger" style="font-size:12px" onclick="sigPad.clear()">
                                     <i class="bi bi-trash3"></i> ລ້າງ
@@ -274,7 +274,7 @@
                     <div id="currentSavedPreview" class="p-3 border rounded-3 d-flex align-items-center justify-content-center" style="min-height:180px;background:var(--bg-card-hover)">
                         {% if saved_sig %}
                         <div>
-                            <img src="{{ saved_sig.signature_data_url }}" alt="Saved Signature" style="max-height:120px;max-width:100%">
+                            <img src="{{ saved_sig.signature_data_url }}" alt="ລາຍເຊັນທີ່ບັນທຶກໄວ້" style="max-height:120px;max-width:100%">
                             <div class="fw-bold mt-2" style="font-size:13px">{{ saved_sig.title }}</div>
                         </div>
                         {% else %}
@@ -337,7 +337,7 @@
                 statusEl.innerHTML = '<span class="text-success fw-bold"><i class="bi bi-check-circle-fill"></i> ບັນທຶກສຳເລັດ!</span>';
                 document.getElementById('currentSavedPreview').innerHTML = `
                     <div>
-                        <img src="${dataUrl}" alt="Saved Signature" style="max-height:120px;max-width:100%">
+                        <img src="${dataUrl}" alt="ລາຍເຊັນທີ່ບັນທຶກໄວ້" style="max-height:120px;max-width:100%">
                         <div class="fw-bold mt-2" style="font-size:13px">${title}</div>
                     </div>
                 `;

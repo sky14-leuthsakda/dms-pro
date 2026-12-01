@@ -36,17 +36,17 @@ class Tag(models.Model):
 
 class Document(models.Model):
     STATUS_CHOICES = [
-        ('draft', 'ຮ່າງ (Draft)'),
-        ('review', 'ກຳລັງກວດສອບ (In Review)'),
-        ('approved', 'ອະນຸມັດແລ້ວ (Approved)'),
-        ('archived', 'ເກັບໄວ້ (Archived)'),
+        ('draft', 'ຮ່າງ'),
+        ('review', 'ກຳລັງກວດສອບ'),
+        ('approved', 'ອະນຸມັດແລ້ວ'),
+        ('archived', 'ເກັບໄວ້'),
     ]
 
     CONFIDENTIALITY_CHOICES = [
-        ('public', 'ທົ່ວໄປ (Public)'),
-        ('internal', 'ພາຍໃນ (Internal)'),
-        ('confidential', 'ລັບ (Confidential)'),
-        ('restricted', 'ລັບທີ່ສຸດ (Restricted)'),
+        ('public', 'ທົ່ວໄປ'),
+        ('internal', 'ພາຍໃນ'),
+        ('confidential', 'ລັບ'),
+        ('restricted', 'ລັບທີ່ສຸດ'),
     ]
 
     title = models.CharField(max_length=255)
@@ -100,22 +100,22 @@ class Document(models.Model):
             return f"{round(size / (1024 * 1024), 2)} MB"
 
     def file_icon(self):
-        """ຄືນຄ່າ Bootstrap Icon ທີ່ກົງກັບນາມສະກຸນໄຟລ໌"""
+        """Return the file-type icon using the shared primary color."""
         ext = self.file_extension()
         icons = {
-            '.pdf': 'bi-filetype-pdf text-danger',
-            '.doc': 'bi-filetype-doc text-primary',
-            '.docx': 'bi-filetype-docx text-primary',
-            '.xls': 'bi-filetype-xls text-success',
-            '.xlsx': 'bi-filetype-xlsx text-success',
-            '.ppt': 'bi-filetype-ppt text-warning',
-            '.pptx': 'bi-filetype-pptx text-warning',
-            '.jpg': 'bi-file-earmark-image text-info',
-            '.jpeg': 'bi-file-earmark-image text-info',
-            '.png': 'bi-file-earmark-image text-info',
-            '.txt': 'bi-filetype-txt text-secondary',
+            '.pdf': 'bi-filetype-pdf document-type-icon',
+            '.doc': 'bi-filetype-doc document-type-icon',
+            '.docx': 'bi-filetype-docx document-type-icon',
+            '.xls': 'bi-filetype-xls document-type-icon',
+            '.xlsx': 'bi-filetype-xlsx document-type-icon',
+            '.ppt': 'bi-filetype-ppt document-type-icon',
+            '.pptx': 'bi-filetype-pptx document-type-icon',
+            '.jpg': 'bi-file-earmark-image document-type-icon',
+            '.jpeg': 'bi-file-earmark-image document-type-icon',
+            '.png': 'bi-file-earmark-image document-type-icon',
+            '.txt': 'bi-filetype-txt document-type-icon',
         }
-        return icons.get(ext, 'bi-file-earmark-text text-primary')
+        return icons.get(ext, 'bi-file-earmark-text document-type-icon')
 
     def save(self, *args, **kwargs):
         if self.file and hasattr(self.file, 'size') and not self.file_size:

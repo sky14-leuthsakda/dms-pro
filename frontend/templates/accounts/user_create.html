@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}ເພີ່ມຜູ້ໃຊ້ໃໝ່ — DMS Pro{% endblock %}
+{% block title %}ເພີ່ມຜູ້ໃຊ້ໃໝ່ — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -31,37 +31,37 @@
                 {% csrf_token %}
 
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="font-size:13px">ຊື່ຜູ້ໃຊ້ (Username) <span class="text-danger">*</span></label>
+                    <label class="form-label fw-bold" style="font-size:13px">ຊື່ບັນຊີ <span class="text-danger">*</span></label>
                     <input type="text" name="username" class="modern-input w-100" placeholder="ປ້ອນຊື່ຜູ້ໃຊ້..." value="{{ username|default:'' }}" required>
                 </div>
 
                 <div class="row g-3 mb-3">
                     <div class="col-6">
-                        <label class="form-label fw-bold" style="font-size:13px">ຊື່ (First name)</label>
+                        <label class="form-label fw-bold" style="font-size:13px">ຊື່</label>
                         <input type="text" name="first_name" class="modern-input w-100" placeholder="ຊື່ແທ້..." value="{{ first_name|default:'' }}">
                     </div>
                     <div class="col-6">
-                        <label class="form-label fw-bold" style="font-size:13px">ນາມສະກຸນ (Last name)</label>
+                        <label class="form-label fw-bold" style="font-size:13px">ນາມສະກຸນ</label>
                         <input type="text" name="last_name" class="modern-input w-100" placeholder="ນາມສະກຸນ..." value="{{ last_name|default:'' }}">
                     </div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="font-size:13px">ອີເມວ (Email)</label>
-                    <input type="email" name="email" class="modern-input w-100" placeholder="example@domain.com" value="{{ email|default:'' }}">
+                    <label class="form-label fw-bold" style="font-size:13px">ອີເມວ</label>
+                    <input type="email" name="email" class="modern-input w-100" placeholder="name@example.com" value="{{ email|default:'' }}">
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="font-size:13px">ລະຫັດຜ່ານ (Password) <span class="text-danger">*</span></label>
+                    <label class="form-label fw-bold" style="font-size:13px">ລະຫັດຜ່ານ <span class="text-danger">*</span></label>
                     <input type="password" name="password" class="modern-input w-100" placeholder="ປ້ອນລະຫັດຜ່ານ..." required>
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label fw-bold" style="font-size:13px">ບົດບາດ / ສິດ (Role)</label>
+                    <label class="form-label fw-bold" style="font-size:13px">ບົດບາດ / ສິດ</label>
                     <select name="role" class="modern-input w-100">
-                        <option value="user">User ທົ່ວໄປ (ເບິ່ງ ແລະ ອັບໂຫຼດເອກະສານ)</option>
-                        <option value="editor">Editor (ແກ້ໄຂ ແລະ ຈັດການເອກະສານ)</option>
-                        <option value="admin">Staff Admin (ສິດຜູ້ດູແລລະບົບ)</option>
+                        <option value="user">ຜູ້ໃຊ້ທົ່ວໄປ (ເບິ່ງ ແລະ ອັບໂຫຼດເອກະສານ)</option>
+                        <option value="editor">ຜູ້ແກ້ໄຂ (ແກ້ໄຂ ແລະ ຈັດການເອກະສານ)</option>
+                        <option value="admin">ຜູ້ດູແລລະບົບ</option>
                     </select>
                 </div>
 

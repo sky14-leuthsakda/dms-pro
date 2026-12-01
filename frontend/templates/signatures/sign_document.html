@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}ເຊັນເອກະສານ: {{ document.title }} — DMS Pro{% endblock %}
+{% block title %}ເຊັນເອກະສານ: {{ document.title }} — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -12,9 +12,9 @@
     </a>
     <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
         <i class="bi bi-pen-fill text-primary"></i>
-        <span>ເຊັນ Digital Signature ບົນເອກະສານ</span>
+        <span>ເຊັນລາຍເຊັນດິຈິຕອນໃນເອກະສານ</span>
     </h1>
-    <p class="text-muted mb-0" style="font-size:13.5px">ການເຊັນຈະຖືກຜູກມັດດ້ວຍ Cryptographic Hash (SHA-256) ເພື່ອປ້ອງກັນການແກ້ໄຂໄຟລ໌</p>
+    <p class="text-muted mb-0" style="font-size:13.5px">ການເຊັນຈະຜູກກັບຄ່າກວດສອບໄຟລ໌ SHA-256 ເພື່ອປ້ອງກັນການແກ້ໄຂໄຟລ໌</p>
 </div>
 
 <div class="row g-4">
@@ -94,7 +94,7 @@
                             </div>
                             <div class="d-flex gap-2">
                                 <button type="button" class="btn-glass py-1 px-2" style="font-size:12px" onclick="docSigPad.undo()">
-                                    <i class="bi bi-arrow-counterclockwise"></i> Undo
+                                    <i class="bi bi-arrow-counterclockwise"></i> ຍ້ອນກັບ
                                 </button>
                                 <button type="button" class="btn-glass py-1 px-2 text-danger" style="font-size:12px" onclick="docSigPad.clear()">
                                     <i class="bi bi-trash3"></i> ລ້າງ
@@ -108,7 +108,7 @@
                 {% if saved_sig %}
                 <div id="savedSection" class="mb-3 d-none">
                     <div class="p-4 border rounded-3 text-center" style="background:var(--bg-card-hover);border-color:var(--border-subtle) !important">
-                        <img src="{{ saved_sig.signature_data_url }}" id="savedSigImage" alt="Saved Signature" style="max-height:120px;max-width:100%">
+                        <img src="{{ saved_sig.signature_data_url }}" id="savedSigImage" alt="ລາຍເຊັນທີ່ບັນທຶກໄວ້" style="max-height:120px;max-width:100%">
                         <div class="text-muted mt-2" style="font-size:12px">
                             ລາຍເຊັນປະຈຳຕົວ: <strong class="text-dark">{{ saved_sig.title|default:user.username }}</strong>
                         </div>
@@ -119,7 +119,7 @@
                 <!-- Signer Title -->
                 <div class="mb-3">
                     <label class="form-label fw-semibold" style="font-size:13px">ຕຳແໜ່ງ ຫຼື ພະແນກຜູ້ເຊັນ</label>
-                    <input type="text" name="signer_title" id="signerTitleInput" class="modern-input" placeholder="ຕົວຢ່າງ: Managing Director / Head of Department" value="{{ form.signer_title.value|default:'' }}">
+                    <input type="text" name="signer_title" id="signerTitleInput" class="modern-input" placeholder="ຕົວຢ່າງ: ຜູ້ອຳນວຍການ / ຫົວໜ້າພະແນກ" value="{{ form.signer_title.value|default:'' }}">
                 </div>
 
                 <!-- Notes -->
@@ -130,7 +130,7 @@
 
                 <!-- Submit Button -->
                 <button type="submit" class="btn-primary-gradient w-100 justify-content-center py-2 fs-6" onclick="return prepareSubmission()">
-                    <i class="bi bi-shield-check me-2"></i> ຢືນຢັນການເຊັນ Digital Signature
+                    <i class="bi bi-shield-check me-2"></i> ຢືນຢັນການເຊັນລາຍເຊັນດິຈິຕອນ
                 </button>
             </form>
         </div>

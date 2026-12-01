@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Dashboard & ສະຖິຕິ — DMS Pro{% endblock %}
+{% block title %}ພາບລວມ ແລະ ສະຖິຕິ — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -9,7 +9,7 @@
     <div>
         <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
             <i class="bi bi-grid-1x2-fill text-primary"></i>
-            <span>Dashboard & ສະຖິຕິລະບົບ</span>
+            <span>ພາບລວມ ແລະ ສະຖິຕິລະບົບ</span>
         </h1>
         <p class="text-muted mb-0" style="font-size:13.5px">ພາບລວມການເຄື່ອນໄຫວ, ພື້ນທີ່ຈັດເກັບ ແລະ ຂໍ້ມູນສະຖິຕິເອກະສານ</p>
     </div>
@@ -19,7 +19,7 @@
             <i class="bi bi-cloud-arrow-up-fill"></i> ອັບໂຫຼດເອກະສານ
         </a>
         <a href="/audit-log/export-csv/" class="btn-glass">
-            <i class="bi bi-file-earmark-spreadsheet text-success"></i> Export CSV
+            <i class="bi bi-file-earmark-spreadsheet text-success"></i> ສົ່ງອອກ CSV
         </a>
     </div>
 </div>
@@ -103,7 +103,7 @@
                 <h5 class="fw-bold mb-0 d-flex align-items-center gap-2" style="font-size:15px">
                     <i class="bi bi-graph-up-arrow text-primary"></i> ແນວໂນ້ມການອັບໂຫຼດເອກະສານ (6 ເດືອນຜ່ານມາ)
                 </h5>
-                <span class="badge-pill-custom" style="background:var(--primary-light);color:var(--primary)">Monthly Trend</span>
+                <span class="badge-pill-custom" style="background:var(--primary-light);color:var(--primary)">ແນວໂນ້ມລາຍເດືອນ</span>
             </div>
             <div style="height:280px">
                 <canvas id="monthlyTrendChart"></canvas>
@@ -158,7 +158,7 @@
                     </div>
                     <div class="d-flex align-items-center gap-1 flex-shrink-0 ms-2">
                         {% if doc.is_previewable %}
-                        <button type="button" class="btn-icon" onclick="openPreview('/file/{{ doc.id }}/', '{{ doc.file_extension }}', '{{ doc.title|escapejs }}')" title="Preview">
+                        <button type="button" class="btn-icon" onclick="openPreview('/file/{{ doc.id }}/', '{{ doc.file_extension }}', '{{ doc.title|escapejs }}')" title="ສະແດງຕົວຢ່າງ">
                             <i class="bi bi-eye"></i>
                         </button>
                         {% endif %}
@@ -181,7 +181,7 @@
                 <h5 class="fw-bold mb-0 d-flex align-items-center gap-2" style="font-size:15px">
                     <i class="bi bi-activity text-primary"></i> ການເຄື່ອນໄຫວລ່າສຸດ
                 </h5>
-                <a href="/audit-log/" class="btn-glass py-1 px-2" style="font-size:12px">Audit Log →</a>
+                <a href="/audit-log/" class="btn-glass py-1 px-2" style="font-size:12px">ປະຫວັດການໃຊ້ງານ →</a>
             </div>
 
             <div class="d-flex flex-column gap-3">

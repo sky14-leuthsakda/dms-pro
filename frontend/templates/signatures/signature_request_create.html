@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນ: {{ document.title }} — DMS Pro{% endblock %}
+{% block title %}ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນ: {{ document.title }} — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -10,7 +10,7 @@
     </a>
     <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
         <i class="bi bi-send-fill text-primary"></i>
-        <span>ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນ (Signature Request)</span>
+        <span>ສົ່ງຄຳຮ້ອງຂໍເຊັນ</span>
     </h1>
     <p class="text-muted mb-0" style="font-size:13.5px">ມອບໝາຍໃຫ້ສະມາຊິກໃນທີມເຂົ້າມາກວດສອບ ແລະ ເຊັນເອກະສານດິຈິຕອນ</p>
 </div>
@@ -34,7 +34,7 @@
 
                 <!-- Assign To -->
                 <div class="mb-3">
-                    <label class="form-label fw-semibold" style="font-size:13px">ມອບໝາຍໃຫ້ຜູ້ເຊັນ (Assign To) <span class="text-danger">*</span></label>
+                    <label class="form-label fw-semibold" style="font-size:13px">ມອບໝາຍໃຫ້ຜູ້ເຊັນ <span class="text-danger">*</span></label>
                     {{ form.assigned_to }}
                     {% if form.assigned_to.errors %}
                     <div class="text-danger mt-1" style="font-size:12px">{{ form.assigned_to.errors.0 }}</div>
@@ -43,7 +43,7 @@
 
                 <!-- Due Date -->
                 <div class="mb-3">
-                    <label class="form-label fw-semibold" style="font-size:13px">ກຳນົດເວລາເຊັນ (Due Date)</label>
+                    <label class="form-label fw-semibold" style="font-size:13px">ກຳນົດວັນເຊັນ</label>
                     {{ form.due_date }}
                     {% if form.due_date.errors %}
                     <div class="text-danger mt-1" style="font-size:12px">{{ form.due_date.errors.0 }}</div>

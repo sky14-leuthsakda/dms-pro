@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Audit Log & ປະຫວັດການກະທຳ — DMS Pro{% endblock %}
+{% block title %}ປະຫວັດການໃຊ້ງານ — DMS PRO{% endblock %}
 
 {% block content %}
 
@@ -9,13 +9,13 @@
     <div>
         <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
             <i class="bi bi-shield-check text-primary"></i>
-            <span>Audit Log & ປະຫວັດການເຄື່ອນໄຫວ</span>
+            <span>ປະຫວັດການໃຊ້ງານ</span>
         </h1>
         <p class="text-muted mb-0" style="font-size:13.5px">ບັນທຶກທຸກການກະທຳພາຍໃນລະບົບເພື່ອຄວາມປອດໄພ ແລະ ຄວາມໂປ່ງໃສ</p>
     </div>
 
     <a href="/audit-log/export-csv/" class="btn-primary-gradient">
-        <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Export ເປັນ CSV (Excel)
+        <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> ສົ່ງອອກເປັນ CSV
     </a>
 </div>
 
@@ -26,7 +26,7 @@
         <div class="col-12 col-md-5">
             <div class="input-with-icon">
                 <i class="bi bi-search"></i>
-                <input type="text" name="q" class="modern-input w-100" placeholder="ຄົ້ນຫາລາຍລະອຽດ, IP address, ຊື່ຜູ້ໃຊ້..." value="{{ search_query }}">
+                <input type="text" name="q" class="modern-input w-100" placeholder="ຄົ້ນຫາລາຍລະອຽດ, ທີ່ຢູ່ IP, ຊື່ຜູ້ໃຊ້..." value="{{ search_query }}">
             </div>
         </div>
 
@@ -60,7 +60,7 @@
                 <i class="bi bi-search"></i>
             </button>
             {% if selected_action or selected_user or search_query %}
-            <a href="/audit-log/" class="btn-icon text-danger" title="ລ້າງ Filter">
+            <a href="/audit-log/" class="btn-icon text-danger" title="ລ້າງຕົວກອງ">
                 <i class="bi bi-x-lg"></i>
             </a>
             {% endif %}
@@ -76,7 +76,7 @@
                 <th>ການກະທຳ</th>
                 <th>ຜູ້ໃຊ້</th>
                 <th>ເອກະສານ / ລາຍລະອຽດ</th>
-                <th>IP Address</th>
+                <th>ທີ່ຢູ່ IP</th>
                 <th>ວັນທີ-ເວລາ</th>
             </tr>
         </thead>
@@ -113,7 +113,7 @@
                         <div class="avatar-circle" style="width:26px;height:26px;font-size:11px">
                             {{ log.user.username|slice:":1"|upper|default:"S" }}
                         </div>
-                        <span class="fw-semibold" style="font-size:13px">{{ log.user.username|default:"ລະບົບ (System)" }}</span>
+                        <span class="fw-semibold" style="font-size:13px">{{ log.user.username|default:"ລະບົບ" }}</span>
                     </div>
                 </td>
                 <td>
@@ -138,7 +138,7 @@
             <tr>
                 <td colspan="5" class="text-center py-5 text-muted">
                     <i class="bi bi-journal-x" style="font-size:40px"></i>
-                    <h6 class="mt-2 fw-bold">ບໍ່ພົບ Audit Log</h6>
+                    <h6 class="mt-2 fw-bold">ບໍ່ພົບປະຫວັດການໃຊ້ງານ</h6>
                 </td>
             </tr>
             {% endfor %}

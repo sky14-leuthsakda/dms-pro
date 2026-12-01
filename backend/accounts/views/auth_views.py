@@ -4,7 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
-from django.http import Http404
+from django.http import Http404, JsonResponse
+from django.urls import reverse
 
 from .. import selectors
 from ..services import auth_service
@@ -16,13 +17,18 @@ def user_login(request):
         return redirect('document_list')
 
     if request.method == 'POST':
+        is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
         username = request.POST.get('username', '').strip()
         password = request.POST.get('password', '')
 
         # 1. Rate limiting lockout check
         if auth_service.is_account_locked(username):
+            error = 'ບັນຊີນີ້ຖືກລັອກຊົ່ວຄາວ ເນື່ອງຈາກ login ຜິດຫຼາຍເກີນໄປ — ກະລຸນາລອງໃໝ່ພາຍຫຼັງ 15 ນາທີ'
+            if is_ajax:
+                return JsonResponse({'error': error}, status=429)
             return render(request, 'accounts/login.html', {
-                'error': 'ບັນຊີນີ້ຖືກລັອກຊົ່ວຄາວ ເນື່ອງຈາກ login ຜິດຫຼາຍເກີນໄປ — ກະລຸນາລອງໃໝ່ພາຍຫຼັງ 15 ນາທີ'
+                'error': error,
+                'username': username,
             })
 
         # 2. Authenticate
@@ -34,23 +40,39 @@ def user_login(request):
             # Check 2FA
             if auth_service.user_has_2fa_enabled(user):
                 request.session['pre_2fa_user_id'] = user.id
+                if is_ajax:
+                    return JsonResponse({'redirect_url': reverse('verify_2fa')})
                 return redirect('verify_2fa')
 
             login(request, user)
             auth_service.log_account_action(user, 'login', request, f'{user.username} ເຂົ້າສູ່ລະບົບ')
-            messages.success(request, f'ຍິນດີຕ້ອນຮັບ, {user.username}!')
+            messages.success(request, 'ເຂົ້າສູ່ລະບົບສຳເລັດ')
+            if is_ajax:
+                return JsonResponse({'redirect_url': reverse('document_list')})
             return redirect('document_list')
         else:
             # Login failed: record attempt
             is_locked, remaining = auth_service.record_failed_attempt(username)
             if is_locked:
+                error = f'ທ່ານ login ຜິດຄົບ {auth_service.MAX_LOGIN_ATTEMPTS} ຄັ້ງແລ້ວ — ບັນຊີຖືກລັອກ 15 ນາທີ'
+                if is_ajax:
+                    return JsonResponse({'error': error}, status=429)
                 return render(request, 'accounts/login.html', {
-                    'error': f'ທ່ານ login ຜິດຄົບ {auth_service.MAX_LOGIN_ATTEMPTS} ຄັ້ງແລ້ວ — ບັນຊີຖືກລັອກ 15 ນາທີ'
+                    'error': error,
+                    'username': username,
                 })
 
+            credential_error = 'ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ'
+            attempts_remaining = f'ເຫຼືອ {remaining} ຄັ້ງ ກ່ອນຖືກລັອກ'
+            if is_ajax:
+                return JsonResponse({
+                    'credential_error': credential_error,
+                    'attempts_remaining': attempts_remaining,
+                }, status=400)
             return render(request, 'accounts/login.html', {
-                'error': f'ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ (ເຫຼືອ {remaining} ຄັ້ງ ກ່ອນຖືກລັອກ)',
-                'username': username
+                'credential_error': credential_error,
+                'attempts_remaining': attempts_remaining,
+                'username': username,
             })
 
     return render(request, 'accounts/login.html')
@@ -61,7 +83,7 @@ def user_logout(request):
     if request.user.is_authenticated:
         auth_service.log_account_action(request.user, 'logout', request, f'{request.user.username} ອອກຈາກລະບົບ')
     logout(request)
-    messages.info(request, 'ທ່ານໄດ້ອອກຈາກລະບົບແລ້ວ')
+    messages.success(request, 'ອອກຈາກລະບົບສຳເລັດ')
     return redirect('login')
 
 
@@ -223,7 +245,7 @@ def verify_2fa(request):
             del request.session['pre_2fa_user_id']
             login(request, user)
             auth_service.log_account_action(user, 'login', request, f'{user.username} ເຂົ້າສູ່ລະບົບ (2FA)')
-            messages.success(request, f'ຢືນຢັນ 2FA ສຳເລັດ, ຍິນດີຕ້ອນຮັບ {user.username}!')
+            messages.success(request, 'ເຂົ້າສູ່ລະບົບສຳເລັດ')
             return redirect('document_list')
         else:
             return render(request, 'accounts/verify_2fa.html', {

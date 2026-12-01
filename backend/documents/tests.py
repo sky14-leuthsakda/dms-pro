@@ -94,7 +94,7 @@ class DMSTestCase(TestCase):
         # Test dashboard
         response = self.client.get('/dashboard/')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Dashboard')
+        self.assertContains(response, 'ພາບລວມ ແລະ ສະຖິຕິ')
 
         # Test categories
         response = self.client.get('/categories/')
@@ -113,3 +113,20 @@ class DMSTestCase(TestCase):
         # Test trash
         response = self.client.get('/trash/')
         self.assertEqual(response.status_code, 200)
+
+    def test_document_list_navigation_and_identifier_layout(self):
+        self.client.login(username='testuser', password='password123')
+        response = self.client.get('/')
+
+        self.assertContains(
+            response,
+            f'<td class="document-id-cell">{self.document.id}</td>',
+            html=True,
+        )
+        self.assertNotContains(response, f'ລະຫັດ #{self.document.id}')
+        self.assertContains(response, 'ຄົ້ນຫາເອກະສານ...')
+        self.assertContains(response, 'ລະບົບຍັງບໍ່ມີການແຈ້ງເຕືອນ')
+        self.assertContains(response, 'ເລືອກພາສາ')
+        self.assertContains(response, 'id="sidebarCollapseBtn"')
+        self.assertEqual(response.content.decode().count('href="/profile/"'), 1)
+        self.assertEqual(response.content.decode().count('href="/logout/"'), 1)
