@@ -4,17 +4,19 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
-from django.http import Http404, JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.urls import reverse
 
 from .. import selectors
+from ..forms import ProfileImageForm
+from ..models import UserProfile
 from ..services import auth_service
 
 
 def user_login(request):
     """ໜ້າ Login ພ້ອມ Rate Limiting Lockout ແລະ ຮອງຮັບ 2FA"""
     if request.user.is_authenticated:
-        return redirect('document_list')
+        return redirect(auth_service.get_post_login_page(request.user))
 
     if request.method == 'POST':
         is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
@@ -46,10 +48,11 @@ def user_login(request):
 
             login(request, user)
             auth_service.log_account_action(user, 'login', request, f'{user.username} ເຂົ້າສູ່ລະບົບ')
-            messages.success(request, 'ເຂົ້າສູ່ລະບົບສຳເລັດ')
+            messages.success(request, f'ສະບາຍດີ {user.username} — ເຂົ້າສູ່ລະບົບສຳເລັດ')
+            landing_page = auth_service.get_post_login_page(user)
             if is_ajax:
-                return JsonResponse({'redirect_url': reverse('document_list')})
-            return redirect('document_list')
+                return JsonResponse({'redirect_url': reverse(landing_page)})
+            return redirect(landing_page)
         else:
             # Login failed: record attempt
             is_locked, remaining = auth_service.record_failed_attempt(username)
@@ -152,8 +155,10 @@ def profile(request):
     """ໜ້າໂປຣໄຟລ໌ — ຈັດການຂໍ້ມູນສ່ວນຕົວ, ປ່ຽນລະຫັດຜ່ານ, ແລະ 2FA"""
     two_factor = selectors.get_user_two_factor(request.user)
     is_2fa_enabled = two_factor.is_enabled if two_factor else False
+    user_profile, _ = UserProfile.objects.get_or_create(user=request.user)
 
     password_form = PasswordChangeForm(request.user)
+    avatar_form = ProfileImageForm(instance=user_profile)
 
     if request.method == 'POST':
         action = request.POST.get('action')
@@ -172,6 +177,20 @@ def profile(request):
             messages.success(request, 'ອັບເດດຂໍ້ມູນໂປຣໄຟລ໌ສຳເລັດແລ້ວ')
             return redirect('profile')
 
+        elif action == 'update_avatar':
+            avatar_form = ProfileImageForm(
+                request.POST,
+                request.FILES,
+                instance=user_profile,
+            )
+            if avatar_form.is_valid():
+                previous_avatar = user_profile.avatar
+                user_profile = avatar_form.save()
+                if previous_avatar and previous_avatar.name != user_profile.avatar.name:
+                    previous_avatar.delete(save=False)
+                messages.success(request, 'ອັບເດດຮູບປະຈຳຕົວສຳເລັດແລ້ວ')
+                return redirect('profile')
+
         elif action == 'change_password':
             password_form = PasswordChangeForm(request.user, request.POST)
             if password_form.is_valid():
@@ -185,7 +204,21 @@ def profile(request):
     return render(request, 'accounts/profile.html', {
         'is_2fa_enabled': is_2fa_enabled,
         'password_form': password_form,
+        'user_profile': user_profile,
+        'avatar_form': avatar_form,
     })
+
+
+@login_required(login_url='/login/')
+def profile_avatar(request):
+    """ສົ່ງຄືນຮູບປະຈຳຕົວຂອງຜູ້ໃຊ້ທີ່ login ຢູ່."""
+    user_profile = UserProfile.objects.filter(user=request.user).first()
+    if not user_profile or not user_profile.avatar:
+        raise Http404("Profile image not found")
+
+    response = FileResponse(user_profile.avatar.open('rb'))
+    response['Cache-Control'] = 'private, no-store'
+    return response
 
 
 @login_required(login_url='/login/')
@@ -245,8 +278,8 @@ def verify_2fa(request):
             del request.session['pre_2fa_user_id']
             login(request, user)
             auth_service.log_account_action(user, 'login', request, f'{user.username} ເຂົ້າສູ່ລະບົບ (2FA)')
-            messages.success(request, 'ເຂົ້າສູ່ລະບົບສຳເລັດ')
-            return redirect('document_list')
+            messages.success(request, f'ສະບາຍດີ {user.username} — ເຂົ້າສູ່ລະບົບສຳເລັດ')
+            return redirect(auth_service.get_post_login_page(user))
         else:
             return render(request, 'accounts/verify_2fa.html', {
                 'error': 'ລະຫັດ 2FA ບໍ່ຖືກຕ້ອງ — ກະລຸນາກວດສອບໃນ App ແລ້ວລອງໃໝ່'

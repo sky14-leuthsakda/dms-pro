@@ -83,8 +83,20 @@ def generate_qr_base64(uri):
     return base64.b64encode(buffer.getvalue()).decode()
 
 
+def can_access_dashboard(user):
+    """ກວດສິດເຂົ້າ Dashboard ສຳລັບ Admin, Superuser ແລະ Manager"""
+    if not user.is_authenticated:
+        return False
+    return user.is_staff or user.is_superuser or user.groups.filter(name='Manager').exists()
+
+
+def get_post_login_page(user):
+    """ເລືອກໜ້າຫຼັງ Login ຕາມສິດຂອງຜູ້ໃຊ້"""
+    return 'dashboard' if can_access_dashboard(user) else 'document_list'
+
+
 def create_user_account(username, password, email='', first_name='', last_name='', role='user'):
-    """ສ້າງ User ໃໝ່ພ້ອມກຳນົດສິດ (Admin / Editor / User)"""
+    """ສ້າງ User ໃໝ່ພ້ອມກຳນົດສິດ"""
     is_staff = (role == 'admin')
     user = User.objects.create_user(
         username=username,
@@ -95,9 +107,10 @@ def create_user_account(username, password, email='', first_name='', last_name='
         is_staff=is_staff
     )
 
-    if role == 'editor':
-        editor_group, _ = Group.objects.get_or_create(name='Editor')
-        user.groups.add(editor_group)
+    group_name = {'editor': 'Editor', 'manager': 'Manager'}.get(role)
+    if group_name:
+        group, _ = Group.objects.get_or_create(name=group_name)
+        user.groups.add(group)
 
     return user
 

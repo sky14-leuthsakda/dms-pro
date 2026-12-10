@@ -1,11 +1,14 @@
 import csv
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.http import HttpResponse, JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 
+from accounts.services import auth_service
 from ..models import AuditLog
 from .. import selectors
 
@@ -13,8 +16,63 @@ from .. import selectors
 @login_required(login_url='/login/')
 def dashboard(request):
     """ໜ້າ Dashboard ສະແດງ Metrics, Storage Quota ແລະ Charts"""
+    if not auth_service.can_access_dashboard(request.user):
+        raise PermissionDenied
     metrics = selectors.get_dashboard_metrics()
     return render(request, 'documents/dashboard.html', metrics)
+
+
+def dashboard_metrics_api(request):
+    """ສົ່ງຂໍ້ມູນ Dashboard ສຳລັບການອັບເດດແບບບໍ່ reload."""
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'ກະລຸນາເຂົ້າສູ່ລະບົບ'}, status=401)
+    if not auth_service.can_access_dashboard(request.user):
+        return JsonResponse({'error': 'ທ່ານບໍ່ມີສິດເບິ່ງຂໍ້ມູນນີ້'}, status=403)
+
+    metrics = selectors.get_dashboard_metrics()
+    payload = {
+        'total_documents': metrics['total_documents'],
+        'total_users': metrics['total_users'],
+        'total_categories': metrics['total_categories'],
+        'total_tags': metrics['total_tags'],
+        'storage_formatted': metrics['storage_formatted'],
+        'storage_percentage': metrics['storage_percentage'],
+        'uploads_this_month': metrics['uploads_this_month'],
+        'uploads_last_month': metrics['uploads_last_month'],
+        'monthly_labels': metrics['monthly_labels'],
+        'monthly_data': metrics['monthly_data'],
+        'file_type_labels': metrics['file_type_labels'],
+        'file_type_data': metrics['file_type_data'],
+        'recent_documents': [
+            {
+                'id': document.pk,
+                'title': document.title,
+                'file_icon': document.file_icon(),
+                'category': document.category.name if document.category else 'ບໍ່ມີໝວດໝູ່',
+                'human_file_size': document.human_file_size(),
+                'created_at': timezone.localtime(document.created_at).strftime('%d/%m/%Y %H:%M'),
+                'file_extension': document.file_extension(),
+                'is_previewable': document.is_previewable(),
+                'detail_url': reverse('document_detail', args=[document.pk]),
+                'file_url': reverse('document_serve', args=[document.pk]),
+            }
+            for document in metrics['recent_documents']
+        ],
+        'recent_logs': [
+            {
+                'username': log.user.username if log.user else 'ລະບົບ',
+                'user_initial': log.user.username[:1].upper() if log.user else 'ລ',
+                'action': log.action,
+                'action_display': log.get_action_display(),
+                'description': log.description,
+                'created_at': timezone.localtime(log.created_at).strftime('%d/%m/%Y %H:%M'),
+            }
+            for log in metrics['recent_logs']
+        ],
+    }
+    response = JsonResponse(payload)
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 @login_required(login_url='/login/')

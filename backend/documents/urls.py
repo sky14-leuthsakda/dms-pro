@@ -38,6 +38,7 @@ urlpatterns = [
 
     # Dashboard & Analytics
     path('dashboard/', views.dashboard, name='dashboard'),
+    path('api/dashboard/metrics/', views.dashboard_metrics_api, name='dashboard_metrics_api'),
     path('audit-log/', views.audit_log_list, name='audit_log_list'),
     path('audit-log/export-csv/', views.audit_log_export_csv, name='audit_log_export_csv'),
 

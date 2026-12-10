@@ -201,15 +201,31 @@ def get_quick_search_results(query):
     return {'documents': docs, 'categories': categories}
 
 
+def _month_start(value, offset=0):
+    """ຄຳນວນວັນເລີ່ມຕົ້ນຂອງເດືອນຕາມຈຳນວນເດືອນທີ່ເລື່ອນ."""
+    month_index = value.year * 12 + value.month - 1 + offset
+    year, month_index = divmod(month_index, 12)
+    return value.replace(
+        year=year,
+        month=month_index + 1,
+        day=1,
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+
+
 def get_dashboard_metrics():
     """ຄິດໄລ່ສະຖິຕິ KPI ສຳລັບໜ້າ Dashboard"""
-    now = timezone.now()
-    total_documents = Document.objects.filter(is_deleted=False).count()
+    now = timezone.localtime()
+    active_documents = Document.objects.filter(is_deleted=False)
+    total_documents = active_documents.count()
     total_users = User.objects.count()
     total_categories = Category.objects.count()
     total_tags = Tag.objects.count()
 
-    total_bytes = Document.objects.filter(is_deleted=False).aggregate(total=Sum('file_size'))['total'] or 0
+    total_bytes = active_documents.aggregate(total=Sum('file_size'))['total'] or 0
     if total_bytes < 1024 * 1024:
         storage_formatted = f"{round(total_bytes / 1024, 1)} KB"
     elif total_bytes < 1024 * 1024 * 1024:
@@ -220,13 +236,16 @@ def get_dashboard_metrics():
     quota_bytes = 1024 * 1024 * 1024  # 1 GB
     storage_percentage = min(round((total_bytes / quota_bytes) * 100, 1), 100)
 
-    this_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    last_month_end = this_month_start - timedelta(seconds=1)
-    last_month_start = last_month_end.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-
-    uploads_this_month = Document.objects.filter(is_deleted=False, created_at__gte=this_month_start).count()
-    uploads_last_month = Document.objects.filter(
-        is_deleted=False, created_at__range=(last_month_start, last_month_end)
+    this_month_start = _month_start(now)
+    next_month_start = _month_start(now, 1)
+    last_month_start = _month_start(now, -1)
+    uploads_this_month = active_documents.filter(
+        created_at__gte=this_month_start,
+        created_at__lt=next_month_start,
+    ).count()
+    uploads_last_month = active_documents.filter(
+        created_at__gte=last_month_start,
+        created_at__lt=this_month_start,
     ).count()
 
     recent_documents = Document.objects.filter(
@@ -234,12 +253,7 @@ def get_dashboard_metrics():
     ).select_related('category', 'uploaded_by').order_by('-created_at')[:6]
     recent_logs = AuditLog.objects.select_related('user').order_by('-created_at')[:6]
 
-    categories = Category.objects.annotate(
-        count=Count('documents', filter=Q(documents__is_deleted=False))
-    ).filter(count__gt=0).order_by('-count')[:8]
-
     # File Type Distribution
-    all_docs = Document.objects.filter(is_deleted=False).only('file')
     type_counts = {
         'PDF': 0,
         'ເອກະສານຂໍ້ຄວາມ': 0,
@@ -248,7 +262,7 @@ def get_dashboard_metrics():
         'ງານນຳສະເໜີ': 0,
         'ອື່ນໆ': 0,
     }
-    for doc in all_docs:
+    for doc in active_documents.only('file'):
         ext = doc.file_extension()
         if ext == '.pdf':
             type_counts['PDF'] += 1
@@ -266,23 +280,16 @@ def get_dashboard_metrics():
     # Monthly trends (Past 6 months)
     monthly_labels = []
     monthly_data = []
-    for i in range(5, -1, -1):
-        target_month_date = now - timedelta(days=i * 30)
-        m_start = target_month_date.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        if target_month_date.month == 12:
-            m_end = target_month_date.replace(year=target_month_date.year + 1, month=1, day=1) - timedelta(seconds=1)
-        else:
-            m_end = target_month_date.replace(month=target_month_date.month + 1, day=1) - timedelta(seconds=1)
-
-        month_name = m_start.strftime('%m/%Y')
-        count = Document.objects.filter(created_at__range=(m_start, m_end)).count()
+    for months_ago in range(5, -1, -1):
+        month_start = _month_start(now, -months_ago)
+        month_end = _month_start(now, -months_ago + 1)
+        month_name = month_start.strftime('%m/%Y')
+        count = active_documents.filter(
+            created_at__gte=month_start,
+            created_at__lt=month_end,
+        ).count()
         monthly_labels.append(month_name)
         monthly_data.append(count)
-
-    action_counts = AuditLog.objects.values('action').annotate(total=Count('id')).order_by('-total')
-    action_dict = dict(AuditLog.ACTION_CHOICES)
-    action_labels = [action_dict.get(a['action'], a['action']) for a in action_counts[:6]]
-    action_data = [a['total'] for a in action_counts[:6]]
 
     return {
         'total_documents': total_documents,
@@ -295,13 +302,8 @@ def get_dashboard_metrics():
         'uploads_last_month': uploads_last_month,
         'recent_documents': recent_documents,
         'recent_logs': recent_logs,
-        'cat_labels': [c.name for c in categories],
-        'cat_data': [c.count for c in categories],
-        'cat_colors': [c.color or '#3b82f6' for c in categories],
         'file_type_labels': [k for k, v in type_counts.items() if v > 0],
-        'file_type_data': [v for k, v in type_counts.items() if v > 0],
+        'file_type_data': [count for count in type_counts.values() if count > 0],
         'monthly_labels': monthly_labels,
         'monthly_data': monthly_data,
-        'action_labels': action_labels,
-        'action_data': action_data,
     }

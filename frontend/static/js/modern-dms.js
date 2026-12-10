@@ -3,7 +3,6 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    initTheme();
     initSidebarCollapse();
     initCommandPalette();
     initBulkSelection();
@@ -13,40 +12,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initPasswordVisibility();
     initLoginForm();
 });
-
-/* ==============================================================================
-   Theme Management (Light / Dark)
-   ============================================================================== */
-
-function initTheme() {
-    const savedTheme = localStorage.getItem('dms_theme') || 
-        (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    
-    setTheme(savedTheme);
-
-    const toggleBtn = document.getElementById('themeToggleBtn');
-    if (toggleBtn) {
-        toggleBtn.addEventListener('click', () => {
-            const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
-            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-            setTheme(newTheme);
-        });
-    }
-}
-
-function setTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('dms_theme', theme);
-
-    const icon = document.getElementById('themeIcon');
-    if (icon) {
-        if (theme === 'dark') {
-            icon.className = 'bi bi-sun-fill text-warning';
-        } else {
-            icon.className = 'bi bi-moon-stars-fill text-primary';
-        }
-    }
-}
 
 /* ==============================================================================
    Sidebar Toggle (Mobile)

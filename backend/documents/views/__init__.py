@@ -38,6 +38,7 @@ from .taxonomy_views import (
 )
 from .analytics_views import (
     dashboard,
+    dashboard_metrics_api,
     audit_log_list,
     audit_log_export_csv,
     quick_search_api,
@@ -69,6 +70,7 @@ __all__ = [
     'tag_list',
     'tag_delete',
     'dashboard',
+    'dashboard_metrics_api',
     'audit_log_list',
     'audit_log_export_csv',
     'quick_search_api',

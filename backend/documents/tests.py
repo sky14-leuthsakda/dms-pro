@@ -1,6 +1,7 @@
 from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
 from django.utils import timezone
 from datetime import timedelta
 from .models import Document, Category, Tag, DocumentFavorite, DocumentShare
@@ -113,6 +114,62 @@ class DMSTestCase(TestCase):
         # Test trash
         response = self.client.get('/trash/')
         self.assertEqual(response.status_code, 200)
+
+    def test_dashboard_metrics_api_returns_live_metrics(self):
+        self.client.login(username='testuser', password='password123')
+        response = self.client.get(reverse('dashboard_metrics_api'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        metrics = response.json()
+        self.assertEqual(metrics['total_documents'], 1)
+        self.assertEqual(metrics['monthly_data'][-1], 1)
+        self.assertEqual(len(metrics['monthly_labels']), 6)
+        self.assertEqual(len(set(metrics['monthly_labels'])), 6)
+        self.assertEqual(metrics['recent_documents'][0]['title'], self.document.title)
+
+    def test_dashboard_metrics_exclude_soft_deleted_documents(self):
+        self.client.login(username='testuser', password='password123')
+        self.document.is_deleted = True
+        self.document.save(update_fields=['is_deleted'])
+
+        response = self.client.get(reverse('dashboard_metrics_api'))
+
+        self.assertEqual(response.status_code, 200)
+        metrics = response.json()
+        self.assertEqual(metrics['total_documents'], 0)
+        self.assertEqual(metrics['monthly_data'][-1], 0)
+        self.assertEqual(metrics['file_type_data'], [])
+        self.assertEqual(metrics['recent_documents'], [])
+
+    def test_dashboard_and_metrics_api_require_dashboard_role(self):
+        regular_user = User.objects.create_user(
+            username='regular_dashboard_user',
+            password='password123',
+        )
+        client = Client()
+        client.force_login(regular_user)
+
+        self.assertEqual(client.get(reverse('dashboard')).status_code, 403)
+        self.assertEqual(client.get(reverse('dashboard_metrics_api')).status_code, 403)
+
+    def test_dashboard_metrics_api_rejects_anonymous_requests(self):
+        response = self.client.get(reverse('dashboard_metrics_api'))
+
+        self.assertEqual(response.status_code, 401)
+        self.assertIn('error', response.json())
+
+    def test_dashboard_layout_omits_clock_calendar_and_uses_equal_chart_cards(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('dashboard'))
+        content = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'ສະບາຍດີ, {self.user.username}')
+        self.assertEqual(content.count('class="col-12 col-xl-6"'), 4)
+        self.assertNotContains(response, 'vientianeDate')
+        self.assertNotContains(response, 'calendarDays')
+        self.assertNotContains(response, 'themeToggleBtn')
 
     def test_document_list_navigation_and_identifier_layout(self):
         self.client.login(username='testuser', password='password123')

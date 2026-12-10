@@ -10,7 +10,11 @@
         <!-- Header -->
         <div class="d-flex align-items-center gap-3 mb-4">
             <div class="avatar-circle" style="width:56px;height:56px;font-size:22px">
+                {% if user_profile.avatar %}
+                <img src="{% url 'profile_avatar' %}" class="avatar-image" alt="ຮູບປະຈຳຕົວ {{ user.username }}">
+                {% else %}
                 {{ user.username|slice:":1"|upper }}
+                {% endif %}
             </div>
             <div>
                 <h3 class="fw-bold mb-1">{{ user.get_full_name|default:user.username }}</h3>
@@ -49,6 +53,28 @@
             <div class="tab-content" id="profileTabsContent">
                 <!-- 1. General Profile Info Tab -->
                 <div class="tab-pane fade show active" id="generalTab">
+                    <form method="POST" enctype="multipart/form-data" class="p-3 rounded-3 border mb-4">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_avatar">
+                        <div class="row align-items-end g-3">
+                            <div class="col-12 col-md-8">
+                                <label for="{{ avatar_form.avatar.id_for_label }}" class="form-label fw-bold" style="font-size:13px">
+                                    ຮູບປະຈຳຕົວ
+                                </label>
+                                {{ avatar_form.avatar }}
+                                {% if avatar_form.avatar.errors %}
+                                <div class="text-danger small mt-1" role="alert">{{ avatar_form.avatar.errors }}</div>
+                                {% endif %}
+                                <div class="form-text">ເລືອກໄຟລ໌ຮູບພາບ ຂະໜາດບໍ່ເກີນ 5 MB</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <button type="submit" class="btn-primary-gradient px-4 py-2">
+                                    <i class="bi bi-camera me-1"></i> ອັບໂຫຼດຮູບ
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
                     <form method="POST">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="update_profile">

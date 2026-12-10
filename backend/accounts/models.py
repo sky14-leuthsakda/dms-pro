@@ -3,6 +3,16 @@ from django.contrib.auth.models import User
 import pyotp
 
 
+class UserProfile(models.Model):
+    """ເກັບຮູບປະຈຳຕົວຂອງຜູ້ໃຊ້."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    avatar = models.ImageField(upload_to='profile_images/', blank=True)
+
+    def __str__(self):
+        return f"{self.user.username} profile"
+
+
 class UserTwoFactor(models.Model):
     """ເກັບຂໍ້ມູນ 2FA ຂອງແຕ່ລະ user"""
 
