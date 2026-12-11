@@ -99,7 +99,7 @@ export const DocumentListScreen = () => {
               <TouchableOpacity
                 key={cat.id}
                 style={[styles.chip, isActive && styles.chipActive]}
-                onPress={() => setSelecຜtedCategory(cat.id)}
+                onPress={() => setSelectedCategory(cat.id)}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.chipText, isActive && styles.chipTextActive]}>

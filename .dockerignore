@@ -1,0 +1,13 @@
+.git
+.vscode
+**/__pycache__/
+**/*.py[cod]
+**/node_modules/
+**/.expo/
+**/venv/
+**/.env
+**/.env.*
+backend/db.sqlite3
+backend/media/
+mobile/
+staticfiles/
