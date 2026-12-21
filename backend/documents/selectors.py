@@ -4,7 +4,7 @@ from django.db.models import Q, Sum, Count
 from django.utils import timezone
 from .models import (
     Document, AuditLog, Category, Tag, DocumentVersion,
-    DocumentFavorite, DocumentComment, DocumentShare
+    DocumentFavorite, DocumentComment, DocumentShare, DocumentTemplate
 )
 from . import policies
 
@@ -206,6 +206,29 @@ def get_quick_search_results(query, user=None):
 
     categories = Category.objects.filter(name__icontains=query)[:4]
     return {'documents': docs, 'categories': categories}
+
+
+def get_templates_for_user(user, category_id='', query=''):
+    """Return active DocumentTemplate queryset scoped to the user's spaces."""
+    qs = policies.scope_templates_for_user(
+        user,
+        DocumentTemplate.objects.filter(is_active=True).select_related('category', 'department', 'created_by'),
+    )
+    if category_id:
+        qs = qs.filter(category_id=category_id)
+    if query:
+        qs = qs.filter(Q(title__icontains=query) | Q(description__icontains=query))
+    return qs
+
+
+def get_template_by_id(pk, user=None):
+    """Fetch an active DocumentTemplate by ID, verifying Space Scope when user is provided."""
+    template = DocumentTemplate.objects.select_related(
+        'category', 'department', 'created_by'
+    ).filter(pk=pk, is_active=True).first()
+    if template and user is not None and not policies.can_view_template(user, template):
+        return None
+    return template
 
 
 def _month_start(value, offset=0):

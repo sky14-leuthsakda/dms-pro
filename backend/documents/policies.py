@@ -1,6 +1,6 @@
 from django.db.models import Q
 
-from .models import Document
+from .models import Document, DocumentTemplate
 
 
 def is_admin(user):
@@ -156,3 +156,29 @@ def can_share_document(user, document):
 def can_view_audit_logs(user):
     """Return True if the user is authorized to view or export audit logs."""
     return is_admin(user) or is_ceo(user) or is_manager(user)
+
+
+def scope_templates_for_user(user, queryset=None):
+    """Return active organization and department templates visible to the user."""
+    if queryset is None:
+        queryset = DocumentTemplate.objects.filter(is_active=True)
+
+    if not user or not user.is_authenticated:
+        return queryset.none()
+
+    if is_admin(user) or is_ceo(user):
+        return queryset
+
+    user_dept_id = get_user_department_id(user)
+    if user_dept_id is not None:
+        return queryset.filter(Q(department__isnull=True) | Q(department_id=user_dept_id))
+    return queryset.filter(department__isnull=True)
+
+
+def can_view_template(user, template):
+    """Return True if the user may view and download the given template."""
+    if not user or not user.is_authenticated or template is None or not template.is_active:
+        return False
+    if is_admin(user) or is_ceo(user) or template.department_id is None:
+        return True
+    return template.department_id == get_user_department_id(user)

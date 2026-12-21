@@ -4,6 +4,7 @@ from pypdf import PdfReader
 from django.conf import settings
 from django.core.mail import send_mail
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.utils import timezone
 from ..models import Document, DocumentFavorite, DocumentVersion, Category
 from .. import policies
@@ -63,6 +64,7 @@ def notify_admins_new_document(document):
         pass
 
 
+@transaction.atomic
 def create_document(form, user, uploaded_file=None, request=None):
     """Business logic for uploading a new document and scoping it to the user's department."""
     document = form.save(commit=False)
@@ -85,6 +87,7 @@ def create_document(form, user, uploaded_file=None, request=None):
     return document
 
 
+@transaction.atomic
 def update_document(document, form, new_file=None, version_note='', user=None, request=None):
     """Business Logic ສຳລັບການແກ້ໄຂເອກະສານ ແລະ ສ້າງ Version ໃໝ່ອັດຕະໂນມັດຖ້າມີໄຟລ໌ໃໝ່"""
     old_file = document.file
@@ -113,6 +116,7 @@ def update_document(document, form, new_file=None, version_note='', user=None, r
     return doc
 
 
+@transaction.atomic
 def soft_delete_document(document, user, request=None):
     """Soft Delete ຍ້າຍເອກະສານໄປຖັງຂີ້ເຫຍື້ອ"""
     document.is_deleted = True
@@ -121,6 +125,7 @@ def soft_delete_document(document, user, request=None):
     log_enterprise_action(user, 'delete', document, request, f'ຍ້າຍເອກະສານໄປຖັງຂີ້ເຫຍື້ອ: {document.title}')
 
 
+@transaction.atomic
 def restore_document(document, user, request=None):
     """ກູ້ຄືນເອກະສານຈາກຖັງຂີ້ເຫຍື້ອ"""
     document.is_deleted = False
@@ -129,6 +134,7 @@ def restore_document(document, user, request=None):
     log_enterprise_action(user, 'restore', document, request, f'ກູ້ຄືນເອກະສານ: {document.title}')
 
 
+@transaction.atomic
 def permanent_delete_document(document, user, request=None):
     """ລົບເອກະສານຖາວອນອອກຈາກລະບົບ"""
     title = document.title
@@ -232,7 +238,7 @@ def bulk_assign_category(documents, category_id, user=None):
 
 
 def serve_document_content(document, is_download=False, user=None, request=None):
-    """ອ່ານໄຟລ໌ເອກະສານ ແລະ ບັນທຶກ Metrics (View/Download Count)"""
+    """Read and decrypt document bytes while recording metrics and audit trail."""
     file_content = document.file.read()
     if is_download:
         document.download_count += 1
@@ -241,4 +247,14 @@ def serve_document_content(document, is_download=False, user=None, request=None)
     else:
         document.view_count += 1
         document.save(update_fields=['view_count'])
+        if user is not None:
+            log_enterprise_action(user, 'preview', document, request, f'ເບິ່ງເອກະສານ: {document.title}')
+    return file_content
+
+
+def serve_template_content(template, user=None, request=None):
+    """Read and decrypt an organization template file and record the download audit log."""
+    file_content = template.file.read()
+    if user is not None:
+        log_enterprise_action(user, 'download', None, request, f'ດາວໂຫຼດ Template: {template.title}')
     return file_content

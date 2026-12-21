@@ -227,6 +227,8 @@ class AuditLog(models.Model):
         ('preview', 'ເບິ່ງເອກະສານ'),
         ('share', 'ສ້າງລິ້ງແບ່ງປັນ'),
         ('comment', 'ເພີ່ມຄຳເຫັນ'),
+        ('sign', 'ເຊັນເອກະສານ'),
+        ('decline', 'ປະຕິເສດການເຊັນ'),
         ('login', 'ເຂົ້າສູ່ລະບົບ'),
         ('logout', 'ອອກຈາກລະບົບ'),
     ]
@@ -245,3 +247,60 @@ class AuditLog(models.Model):
         ordering = ['-created_at']
         verbose_name = 'Audit Log'
         verbose_name_plural = 'Audit Logs'
+
+
+class DocumentTemplate(models.Model):
+    """Reusable organization-wide or department-scoped starter document templates."""
+
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    file = models.FileField(
+        upload_to='templates/',
+        storage=EncryptedFileSystemStorage(),
+        validators=[validate_file_size, validate_file_extension],
+    )
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='templates',
+    )
+    department = models.ForeignKey(
+        'accounts.Department',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='templates',
+        help_text='Leave blank for organization-wide templates',
+    )
+    file_size = models.BigIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='created_templates',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['title']
+
+    def __str__(self):
+        return self.title
+
+    def filename(self):
+        return os.path.basename(self.file.name)
+
+    def file_extension(self):
+        return os.path.splitext(self.file.name)[1].lower()
+
+    def save(self, *args, **kwargs):
+        if self.file and hasattr(self.file, 'size') and not self.file_size:
+            try:
+                self.file_size = self.file.size
+            except Exception:
+                pass
+        super().save(*args, **kwargs)

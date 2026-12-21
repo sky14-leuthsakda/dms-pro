@@ -1,5 +1,8 @@
 from django.contrib import admin
-from .models import Document, Category, Tag, DocumentVersion, AuditLog, DocumentFavorite, DocumentComment, DocumentShare
+from .models import (
+    Document, Category, Tag, DocumentVersion, AuditLog,
+    DocumentFavorite, DocumentComment, DocumentShare, DocumentTemplate
+)
 
 
 @admin.register(Document)
@@ -46,3 +49,10 @@ class DocumentCommentAdmin(admin.ModelAdmin):
 @admin.register(DocumentShare)
 class DocumentShareAdmin(admin.ModelAdmin):
     list_display = ('document', 'token', 'created_by', 'allow_download', 'expires_at', 'created_at')
+
+
+@admin.register(DocumentTemplate)
+class DocumentTemplateAdmin(admin.ModelAdmin):
+    list_display = ('title', 'category', 'department', 'is_active', 'created_by', 'updated_at')
+    list_filter = ('is_active', 'department', 'category')
+    search_fields = ('title', 'description')
