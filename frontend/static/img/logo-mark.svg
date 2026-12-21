@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="DMS Pro">
+  <!-- Back document sheet -->
+  <path d="M13 41V13C13 11.62 14.12 10.5 15.5 10.5H31V15.5H36V17.5" stroke="#2563EB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M13 41C13 42.38 14.12 43.5 15.5 43.5H19" stroke="#2563EB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M31 10.5L36 15.5" stroke="#2563EB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Front document sheet -->
+  <path d="M21 21.5C21 20.12 22.12 19 23.5 19H40V24.5H45.5V35" stroke="#2563EB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 21.5V48.5C21 49.88 22.12 51 23.5 51H34.5" stroke="#2563EB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M40 19L45.5 24.5" stroke="#2563EB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Document text lines -->
+  <line x1="26" y1="29.5" x2="40" y2="29.5" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+  <line x1="26" y1="35" x2="40" y2="35" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+  <line x1="26" y1="40.5" x2="34.5" y2="40.5" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Verification checkmark badge -->
+  <circle cx="45" cy="45.5" r="8.5" fill="#2563EB"/>
+  <path d="M41.3 45.7L43.8 48.2L48.9 43" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

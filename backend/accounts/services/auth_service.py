@@ -6,20 +6,20 @@ from django.core.cache import cache
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User, Group
 from ..models import UserTwoFactor
-from services.audit_service import log_enterprise_action
+from services.audit_service import log_enterprise_action  # pyrefly: ignore [missing-import]
 
 MAX_LOGIN_ATTEMPTS = 5
 LOCKOUT_DURATION = 15 * 60  # 15 minutes
 
 
 def is_account_locked(username):
-    """ກວດສອບວ່າ username ນີ້ຖືກ lockout ຫຼື ບໍ່"""
+    """Return True if the username is currently under a login lockout."""
     lockout_key = f'login_lockout_{username}'
     return bool(cache.get(lockout_key))
 
 
 def record_failed_attempt(username):
-    """ບັນທຶກຈຳນວນຄັ້ງທີ່ login ຜິດ, ຖ້າຄົບກຳນົດຈະ lock ບັນຊີ"""
+    """Increment failed login attempts and lock the account when the limit is reached."""
     lockout_key = f'login_lockout_{username}'
     attempts_key = f'login_attempts_{username}'
     attempts = cache.get(attempts_key, 0) + 1
@@ -34,24 +34,24 @@ def record_failed_attempt(username):
 
 
 def reset_login_attempts(username):
-    """ລ້າງປະຫວັດການ login ຜິດເມື່ອ login ສຳເລັດ"""
+    """Clear the failed login attempt counter after a successful login."""
     attempts_key = f'login_attempts_{username}'
     cache.delete(attempts_key)
 
 
 def authenticate_user(request, username, password):
-    """ກວດສອບຄວາມຖືກຕ້ອງຂອງ username & password"""
+    """Authenticate a user against Django's configured authentication backends."""
     return authenticate(request, username=username, password=password)
 
 
 def user_has_2fa_enabled(user):
-    """ກວດສອບວ່າ user ເປີດໃຊ້ງານ 2FA ຫຼື ບໍ່"""
+    """Return True when the user has an active TOTP 2FA configuration."""
     two_factor = UserTwoFactor.objects.filter(user=user, is_enabled=True).first()
     return two_factor is not None
 
 
 def setup_user_two_factor(user):
-    """ສ້າງ ຫຼື ດຶງ 2FA Secret Key ສຳລັບ Setup"""
+    """Retrieve or initialize a UserTwoFactor record with a random Base32 secret."""
     two_factor, _ = UserTwoFactor.objects.get_or_create(
         user=user,
         defaults={'secret_key': pyotp.random_base32()}
@@ -60,43 +60,44 @@ def setup_user_two_factor(user):
 
 
 def verify_two_factor_code(two_factor, code):
-    """ກວດສອບລະຫັດ TOTP 6 ຕົວເລກ"""
+    """Validate a 6-digit TOTP verification code against the user's secret."""
     return two_factor.verify_code(code)
 
 
 def enable_user_two_factor(two_factor):
-    """ເປີດໃຊ້ງານ 2FA ຫຼັງຈາກຢືນຢັນລະຫັດຜ່ານແລ້ວ"""
+    """Mark two-factor authentication as enabled after code verification."""
     two_factor.is_enabled = True
     two_factor.save()
 
 
 def disable_user_two_factor(user):
-    """ປິດການໃຊ້ງານ 2FA"""
+    """Disable two-factor authentication for the given user."""
     UserTwoFactor.objects.filter(user=user).update(is_enabled=False)
 
 
 def generate_qr_base64(uri):
-    """ສ້າງ QR Code ເປັນ Base64 Image string"""
+    """Render an otpauth URI as a base64-encoded PNG QR code string."""
     img = qrcode.make(uri)
     buffer = io.BytesIO()
-    img.save(buffer, format='PNG')
+    # qrcode's PilImage saves as PNG by default without passing a format kwarg.
+    img.save(buffer)
     return base64.b64encode(buffer.getvalue()).decode()
 
 
 def can_access_dashboard(user):
-    """ກວດສິດເຂົ້າ Dashboard ສຳລັບ Admin, Superuser ແລະ Manager"""
+    """Check whether the user has Admin, Superuser, or Manager dashboard access."""
     if not user.is_authenticated:
         return False
     return user.is_staff or user.is_superuser or user.groups.filter(name='Manager').exists()
 
 
 def get_post_login_page(user):
-    """ເລືອກໜ້າຫຼັງ Login ຕາມສິດຂອງຜູ້ໃຊ້"""
+    """Return the default landing route name based on the user's role."""
     return 'dashboard' if can_access_dashboard(user) else 'document_list'
 
 
 def create_user_account(username, password, email='', first_name='', last_name='', role='user'):
-    """ສ້າງ User ໃໝ່ພ້ອມກຳນົດສິດ"""
+    """Create a user account with hashed password and assign its role group."""
     is_staff = (role == 'admin')
     user = User.objects.create_user(
         username=username,
@@ -116,7 +117,7 @@ def create_user_account(username, password, email='', first_name='', last_name='
 
 
 def delete_user_account(user):
-    """ລົບ User Account (ຫ້າມລົບ Superuser)"""
+    """Delete a non-superuser account and return (success, username_or_error)."""
     if user.is_superuser:
         return False, "ບໍ່ສາມາດລົບ Superuser ໄດ້"
     username = user.username
@@ -125,7 +126,7 @@ def delete_user_account(user):
 
 
 def update_user_profile(user, first_name, last_name, email):
-    """ອັບເດດຂໍ້ມູນໂປຣໄຟລ໌"""
+    """Update the user's first name, last name, and email address."""
     user.first_name = first_name
     user.last_name = last_name
     user.email = email
@@ -134,5 +135,5 @@ def update_user_profile(user, first_name, last_name, email):
 
 
 def log_account_action(user, action, request=None, description=''):
-    """ບັນທຶກ Audit log ສຳລັບການກະທຳກ່ຽວກັບ Account"""
+    """Record an account-related event in the centralized enterprise audit log."""
     return log_enterprise_action(user, action, document=None, request=request, description=description)

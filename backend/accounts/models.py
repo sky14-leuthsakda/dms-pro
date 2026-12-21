@@ -4,7 +4,7 @@ import pyotp
 
 
 class UserProfile(models.Model):
-    """ເກັບຮູບປະຈຳຕົວຂອງຜູ້ໃຊ້."""
+    """Stores extended user profile metadata such as the avatar image."""
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     avatar = models.ImageField(upload_to='profile_images/', blank=True)
@@ -14,7 +14,7 @@ class UserProfile(models.Model):
 
 
 class UserTwoFactor(models.Model):
-    """ເກັບຂໍ້ມູນ 2FA ຂອງແຕ່ລະ user"""
+    """Stores per-user TOTP two-factor authentication configuration."""
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='two_factor')
     secret_key = models.CharField(max_length=32)
@@ -22,11 +22,11 @@ class UserTwoFactor(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        status = "ເປີດ" if self.is_enabled else "ປິດ"
+        status = "Enabled" if self.is_enabled else "Disabled"
         return f"{self.user.username} - 2FA {status}"
 
     def get_totp_uri(self):
-        """ສ້າງ URI ສຳລັບ QR code ທີ່ Google Authenticator ອ່ານໄດ້"""
+        """Build an otpauth:// provisioning URI compatible with authenticator apps."""
         totp = pyotp.TOTP(self.secret_key)
         return totp.provisioning_uri(
             name=self.user.username,
@@ -34,7 +34,6 @@ class UserTwoFactor(models.Model):
         )
 
     def verify_code(self, code):
-        """ກວດວ່າ code 6 ຫຼັກທີ່ user ພິມມາ ຖືກຕ້ອງບໍ"""
+        """Verify a 6-digit TOTP code allowing a +/- 1 time-step clock drift."""
         totp = pyotp.TOTP(self.secret_key)
-        
         return totp.verify(code, valid_window=1)

@@ -14,7 +14,7 @@ from ..services import auth_service
 
 
 def user_login(request):
-    """ໜ້າ Login ພ້ອມ Rate Limiting Lockout ແລະ ຮອງຮັບ 2FA"""
+    """Handle user login with brute-force rate limiting and optional 2FA handoff."""
     if request.user.is_authenticated:
         return redirect(auth_service.get_post_login_page(request.user))
 
@@ -23,7 +23,7 @@ def user_login(request):
         username = request.POST.get('username', '').strip()
         password = request.POST.get('password', '')
 
-        # 1. Rate limiting lockout check
+        # 1. Check brute-force lockout before authenticating credentials.
         if auth_service.is_account_locked(username):
             error = 'ບັນຊີນີ້ຖືກລັອກຊົ່ວຄາວ ເນື່ອງຈາກ login ຜິດຫຼາຍເກີນໄປ — ກະລຸນາລອງໃໝ່ພາຍຫຼັງ 15 ນາທີ'
             if is_ajax:
@@ -33,13 +33,13 @@ def user_login(request):
                 'username': username,
             })
 
-        # 2. Authenticate
+        # 2. Authenticate credentials against Django auth backends.
         user = auth_service.authenticate_user(request, username=username, password=password)
         if user is not None:
-            # Login successful: clear attempts
+            # Clear failed attempt counter after valid credentials.
             auth_service.reset_login_attempts(username)
 
-            # Check 2FA
+            # Defer full session login until TOTP verification succeeds.
             if auth_service.user_has_2fa_enabled(user):
                 request.session['pre_2fa_user_id'] = user.id
                 if is_ajax:
@@ -54,7 +54,7 @@ def user_login(request):
                 return JsonResponse({'redirect_url': reverse(landing_page)})
             return redirect(landing_page)
         else:
-            # Login failed: record attempt
+            # Record failed login attempt and apply lockout if threshold is reached.
             is_locked, remaining = auth_service.record_failed_attempt(username)
             if is_locked:
                 error = f'ທ່ານ login ຜິດຄົບ {auth_service.MAX_LOGIN_ATTEMPTS} ຄັ້ງແລ້ວ — ບັນຊີຖືກລັອກ 15 ນາທີ'
@@ -82,7 +82,7 @@ def user_login(request):
 
 
 def user_logout(request):
-    """ອອກຈາກລະບົບ"""
+    """Log the sign-out event and terminate the current user session."""
     if request.user.is_authenticated:
         auth_service.log_account_action(request.user, 'logout', request, f'{request.user.username} ອອກຈາກລະບົບ')
     logout(request)
@@ -92,14 +92,14 @@ def user_logout(request):
 
 @staff_member_required
 def user_list(request):
-    """ລາຍການ Users ທັງໝົດ (ສຳລັບ Admin/Staff)"""
+    """Display all user accounts for Admin/Staff management."""
     users = selectors.get_all_users()
     return render(request, 'accounts/user_list.html', {'users': users})
 
 
 @staff_member_required
 def user_create(request):
-    """ສ້າງ User ໃໝ່ (Admin/Staff)"""
+    """Create a new user account and assign its role (Admin/Staff only)."""
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
         first_name = request.POST.get('first_name', '').strip()
@@ -133,7 +133,7 @@ def user_create(request):
 
 @staff_member_required
 def user_delete(request, pk):
-    """ລົບ User Account"""
+    """Delete a non-superuser account after confirmation (Admin/Staff only)."""
     user = selectors.get_user_by_id(pk)
     if not user:
         raise Http404("User not found")
@@ -152,7 +152,7 @@ def user_delete(request, pk):
 
 @login_required(login_url='/login/')
 def profile(request):
-    """ໜ້າໂປຣໄຟລ໌ — ຈັດການຂໍ້ມູນສ່ວນຕົວ, ປ່ຽນລະຫັດຜ່ານ, ແລະ 2FA"""
+    """Manage the authenticated user's profile, avatar, password, and 2FA status."""
     two_factor = selectors.get_user_two_factor(request.user)
     is_2fa_enabled = two_factor.is_enabled if two_factor else False
     user_profile, _ = UserProfile.objects.get_or_create(user=request.user)
@@ -211,7 +211,7 @@ def profile(request):
 
 @login_required(login_url='/login/')
 def profile_avatar(request):
-    """ສົ່ງຄືນຮູບປະຈຳຕົວຂອງຜູ້ໃຊ້ທີ່ login ຢູ່."""
+    """Stream the authenticated user's avatar image with private no-store caching."""
     user_profile = UserProfile.objects.filter(user=request.user).first()
     if not user_profile or not user_profile.avatar:
         raise Http404("Profile image not found")
@@ -223,7 +223,7 @@ def profile_avatar(request):
 
 @login_required(login_url='/login/')
 def setup_2fa(request):
-    """ໜ້າຕັ້ງຄ່າເປີດໃຊ້ງານ 2-Factor Authentication"""
+    """Render TOTP QR setup and enable 2FA once a valid 6-digit code is confirmed."""
     two_factor = auth_service.setup_user_two_factor(request.user)
 
     if two_factor.is_enabled:
@@ -251,7 +251,7 @@ def setup_2fa(request):
 
 @login_required(login_url='/login/')
 def disable_2fa(request):
-    """ປິດການໃຊ້ງານ 2FA"""
+    """Disable two-factor authentication for the authenticated user."""
     if request.method == 'POST':
         auth_service.disable_user_two_factor(request.user)
         messages.warning(request, 'ປິດການໃຊ້ງານ 2FA ຮຽບຮ້ອຍແລ້ວ')
@@ -259,7 +259,7 @@ def disable_2fa(request):
 
 
 def verify_2fa(request):
-    """ໜ້າກວດສອບລະຫັດ 2FA ຕອນ Login"""
+    """Verify the TOTP code for a pre-authenticated session and complete login."""
     user_id = request.session.get('pre_2fa_user_id')
     if not user_id:
         return redirect('login')

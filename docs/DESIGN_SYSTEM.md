@@ -9,7 +9,7 @@
 | Client | Current Styling | Primary Color Currently in Code | Alignment Gap |
 | --- | --- | --- | --- |
 | **Web (`frontend/`)** | Bootstrap 5.3 CDN + `frontend/static/css/modern-dms.css` | `#2563eb` (`--primary` in `modern-dms.css`) | Needs incremental migration to Tailwind CSS + DaisyUI (Phases 4–5). |
-| **Mobile (`mobile/`)** | React Native `StyleSheet` (`mobile/src/theme/colors.ts`) | `#0F766E` (Teal 700 — **outdated**) | **Mismatch:** Must be updated to `#2563EB` and aligned to semantic tokens alongside NativeWind + React Native Reusables adoption (Phase 4). |
+| **Mobile (`mobile/`)** | React Native `StyleSheet` (`mobile/src/theme/colors.ts`) | `#2563EB` (Aligned to shared Blue primary) | Shared `BrandLogo` SVG and `colors.ts` are aligned to `#2563EB`; NativeWind + React Native Reusables migration remains planned for Phase 4. |
 
 ---
 

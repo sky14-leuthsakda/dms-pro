@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Alert, KeyboardAvoidingView, Platform, ScrollVi
 import { useAuth } from '../../context/AuthContext';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
+import { BrandLogo } from '../../components/common/BrandLogo';
 import { colors } from '../../theme/colors';
 
 export const LoginScreen = () => {
@@ -35,6 +36,7 @@ export const LoginScreen = () => {
     >
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.header}>
+          <BrandLogo size={64} variant="filled" />
           <Text style={styles.appTitle}>DMS PRO</Text>
           <Text style={styles.subtitle}>ລະບົບບໍລິຫານຈັດການເອກະສານອິເລັກໂຕຣນິກ</Text>
         </View>
@@ -87,6 +89,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.primary,
     letterSpacing: 1,
+    marginTop: 14,
   },
   subtitle: {
     fontSize: 14,

@@ -878,6 +878,11 @@ a:hover {
     padding-right: 44px !important;
 }
 
+.login-password-input::-ms-reveal,
+.login-password-input::-ms-clear {
+    display: none;
+}
+
 .login-password-toggle {
     position: absolute;
     top: 50%;

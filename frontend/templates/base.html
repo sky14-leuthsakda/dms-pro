@@ -5,6 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}DMS PRO — ລະບົບຈັດການເອກະສານອົງກອນ{% endblock %}</title>
+    <meta name="theme-color" content="#2563EB">
+    <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32x32.png' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'img/apple-touch-icon.png' %}">
+    <link rel="manifest" href="{% static 'manifest.json' %}">
     
     <!-- Bootstrap 5.3 & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -32,7 +37,7 @@
             <div class="sidebar-header">
                 <a href="/" class="brand-logo">
                     <div class="brand-icon">
-                        <i class="bi bi-files"></i>
+                        <img src="{% static 'img/logo-mark.svg' %}" alt="" width="22" height="22">
                     </div>
                     <span class="brand-wordmark">DMS <strong>PRO</strong></span>
                 </a>

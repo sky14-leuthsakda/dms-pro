@@ -2,9 +2,7 @@ from documents.models import AuditLog
 
 
 def log_enterprise_action(user, action, document=None, request=None, description=''):
-    """
-    Unified Audit Logging Service ສຳລັບທຸກ App ພາຍໃນລະບົບ
-    """
+    """Record a unified audit trail entry across all backend applications."""
     ip = None
     if request:
         ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR'))

@@ -3,7 +3,7 @@ from .models import UserProfile
 
 
 def dashboard_access(request):
-    """ເພີ່ມຄ່າສິດ Dashboard ແລະຮູບປະຈຳຕົວໃຫ້ທຸກ Template."""
+    """Inject dashboard RBAC flag and authenticated user profile into template context."""
     user = request.user
     user_profile = None
     if user.is_authenticated:

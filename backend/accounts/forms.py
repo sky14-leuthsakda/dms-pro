@@ -4,7 +4,7 @@ from .models import UserProfile
 
 
 class ProfileImageForm(forms.ModelForm):
-    """ກວດຮູບປະຈຳຕົວກ່ອນບັນທຶກ."""
+    """Validate uploaded user profile avatar images and size limits."""
 
     avatar = forms.ImageField(
         label='ຮູບປະຈຳຕົວ',
