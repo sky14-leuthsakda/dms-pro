@@ -1,4 +1,5 @@
 import mimetypes
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
@@ -6,7 +7,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.contrib import messages
 from django.http import HttpResponse, Http404
 
-from .. import selectors
+from .. import policies, selectors
 from ..services import share_service
 
 
@@ -14,9 +15,11 @@ from ..services import share_service
 @require_POST
 def document_share_create(request, pk):
     """ສ້າງ Link ແບ່ງປັນເອກະສານ"""
-    document = selectors.get_document_by_id(pk)
+    document = selectors.get_document_by_id(pk, user=request.user)
     if not document:
         raise Http404("Document not found")
+    if not policies.can_share_document(request.user, document):
+        raise PermissionDenied
 
     allow_download = request.POST.get('allow_download') == 'on'
     expires_in_days = request.POST.get('expires_in_days')

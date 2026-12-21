@@ -1,9 +1,12 @@
+from django.db import transaction
 from django.utils import timezone
 from ..models import DocumentSignature, SignatureRequest, SavedSignature
 from services.crypto_service import calculate_file_hash
 from services.audit_service import log_enterprise_action
+from services import notification_service
 
 
+@transaction.atomic
 def execute_document_signature(document, user, signature_data, signer_title='',
                                signature_type='draw', notes='', request=None):
     """
@@ -49,9 +52,10 @@ def execute_document_signature(document, user, signature_data, signer_title='',
         document.save(update_fields=['status'])
 
     log_enterprise_action(
-        user, 'share', document, request,
+        user, 'sign', document, request,
         f'ລາຍເຊັນ Digital Signature ບົນເອກະສານ: {document.title} (Cert: {sig.certificate_id})'
     )
+    notification_service.notify_signature_completed(sig)
 
     return sig
 
@@ -68,6 +72,24 @@ def save_user_signature(user, signature_data, title=''):
     return saved_sig
 
 
+@transaction.atomic
+def create_signature_request_for_assignee(document, requester, assigned_to, message='', request=None):
+    """Create a SignatureRequest for an assigned signer and record an audit log entry."""
+    sig_req = SignatureRequest.objects.create(
+        document=document,
+        requester=requester,
+        assigned_to=assigned_to,
+        message=message,
+    )
+    log_enterprise_action(
+        requester, 'share', document, request,
+        f'ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນຫາ {assigned_to.username} ສຳລັບ: {document.title}'
+    )
+    notification_service.notify_signature_requested(sig_req)
+    return sig_req
+
+
+@transaction.atomic
 def create_signature_request(document, requester, form, request=None):
     """ສ້າງຄຳຮ້ອງຂໍເຊັນເອກະສານຫາສະມາຊິກໃນທີມ"""
     sig_req = form.save(commit=False)
@@ -79,12 +101,20 @@ def create_signature_request(document, requester, form, request=None):
         requester, 'share', document, request,
         f'ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນຫາ {sig_req.assigned_to.username} ສຳລັບ: {document.title}'
     )
+    notification_service.notify_signature_requested(sig_req)
     return sig_req
 
 
-def decline_signature_request(sig_req):
-    """ປະຕິເສດຄຳຮ້ອງຂໍເຊັນເອກະສານ"""
+@transaction.atomic
+def decline_signature_request(sig_req, user=None, reason='', request=None):
+    """Decline a pending signature request and record an audit log entry."""
     sig_req.status = 'declined'
     sig_req.completed_at = timezone.now()
-    sig_req.save()
+    sig_req.save(update_fields=['status', 'completed_at'])
+    actor = user or sig_req.assigned_to
+    detail = f'ປະຕິເສດການເຊັນເອກະສານ: {sig_req.document.title}'
+    if reason:
+        detail = f'{detail} ({reason})'
+    log_enterprise_action(actor, 'decline', sig_req.document, request, detail)
+    notification_service.notify_signature_declined(sig_req, reason=reason)
     return sig_req

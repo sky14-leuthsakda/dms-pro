@@ -1,8 +1,7 @@
 # --- Backend (Python / Django) ---
 backend/venv/
-backend/__pycache__/
-backend/*/__pycache__/
-backend/*/migrations/__pycache__/
+**/__pycache__/
+*.py[cod]
 backend/.env
 backend/.env.docker
 .env

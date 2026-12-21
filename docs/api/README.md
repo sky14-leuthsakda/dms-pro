@@ -2,9 +2,9 @@
 
 ## Status
 
-The Django project does not currently mount a versioned API under `/api/v1/`. Its root URL configuration includes the `accounts`, `documents`, and `signatures` URL configurations without an `/api/v1/` prefix. The mobile app uses `EXPO_PUBLIC_API_URL` when configured; otherwise web defaults to `http://localhost:8000/api/v1`, while native uses the Expo development host IP on port `8000` when available and falls back to localhost. Its API client also attaches a Bearer token, while the existing Django web views primarily use Django session authentication.
+The Django project now exposes a versioned REST API under `/api/v1/` in `backend/api/` using Django REST Framework and SimpleJWT (`Bearer` tokens), alongside the existing web routes (`accounts`, `documents`, `signatures`) that serve Django HTML and web session AJAX.
 
-The mobile service methods and TypeScript interfaces describe what the client currently expects. They are **not** an approved backend contract. Authentication is deliberately undecided. Do not use the routes or shapes below as evidence that the mobile workflows work against Django.
+The authoritative `/api/v1/` endpoint specification and remaining mobile client type alignment notes are documented in [V1_CONTRACT.md](V1_CONTRACT.md). Do **not** infer API payloads from Django HTML views or unaligned TypeScript interfaces in `mobile/src/`—keep `mobile/src/types/` and `mobile/src/services/api/` synchronized with [V1_CONTRACT.md](V1_CONTRACT.md).
 
 ## Existing Web JSON/AJAX Endpoints
 

@@ -1,32 +1,25 @@
-# DMS Pro — Mobile API `/api/v1/` Contract (Draft / Proposed)
+# DMS Pro — Mobile API `/api/v1/` Contract
 
-> **Status:** **DRAFT — NOT YET IMPLEMENTED IN DJANGO.**  
-> Do not treat any endpoint below as live. Backend implementation requires maintainer approval on authentication design, RBAC/Space Scope rules, and dependency additions (e.g., Django REST Framework, JWT, CORS) in Phase 3.
-
----
-
-## 1. Verified Schema & Endpoint Mismatches (Mobile vs. Backend)
-
-Before implementing `/api/v1/`, the backend/web maintainer and mobile team must reconcile these verified discrepancies between `mobile/src/` and `backend/`:
-
-| Area | Current Mobile Expectation (`mobile/src/`) | Current Django Model / Logic (`backend/`) | Alignment Action Required |
-| --- | --- | --- | --- |
-| **Auth Flow & 2FA** | `authApi.login()` returns `LoginResponse { user, tokens, require2fa? }`; `AuthContext.tsx` immediately saves `res.tokens.accessToken` without checking `require2fa`. | Session login + `pre_2fa_user_id` session flag before `/2fa/verify/`. No Bearer token or JWT support yet. | Define whether `/auth/login/` returns `{ require2fa: true, tempToken }` (no access token yet) when 2FA is active, and update `AuthContext.tsx` accordingly. |
-| **User Profile Fields** | `User` expects `fullName`, `department`, `role`, `is2faEnabled`. | Django `User` has `first_name`, `last_name`, `is_staff`, `is_superuser`, `groups` (`Editor`, `Manager`), `two_factor.is_enabled`. No `department` field exists yet. | Add `Department` model / profile relation (for Space Scope) and expose a computed `role` + `is2faEnabled` in the API serializer. |
-| **Document Status** | `DocumentItem.status`: `'draft' \| 'published' \| 'archived'`. | `Document.STATUS_CHOICES`: `'draft' \| 'review' \| 'approved' \| 'archived'`. | Align Mobile TypeScript union to Django's `'draft' \| 'review' \| 'approved' \| 'archived'` (or define explicit mapping). |
-| **Document Fields** | Expects `documentNumber`, `author: { id, username, fullName }`, `requiresSignature`. | `Document` has `uploaded_by`, `confidentiality`, `status`, `file_size`, `is_previewable()`. No `documentNumber` column exists. | Add `document_number` if needed, or remove from required v1 response and map `uploaded_by` cleanly. |
-| **Category Fields** | `DocumentCategory` expects `{ id, name, slug }`. | `Category` has `{ id, name, description, icon, color }` — no `slug` field. | Either add `slug` migration or replace with `icon`/`color` in mobile types. |
-| **Signature Request Status & Target** | `SignatureRequest` expects `status: 'pending' \| 'signed' \| 'rejected'`, `requestedAt`, `deadline`, and signs via `POST /signatures/{requestId}/sign/`. | `SignatureRequest` has `status: 'pending' \| 'signed' \| 'declined'`, `created_at`, no `deadline`; web `sign_document` takes `doc_id`. | Align status enum (`declined` vs `rejected`), expose `requestId`-based signing & decline endpoints that delegate to `signature_service`. |
+> **Status:** **Implemented in `backend/api/` (Django REST Framework + SimpleJWT).**  
+> All endpoints below enforce centralized Space Scope (`policies.py`), RBAC, server-side pagination/validation, and `AuditLog` tracking.
 
 ---
 
-## 2. Proposed `/api/v1/` Base URL, Auth, & Error Format
+## 1. Base URL, Authentication, & Envelopes
 
 - **Base Path:** `/api/v1/`
-- **Authentication (Pending Maintainer Approval):**
-  - Recommended: Bearer JWT (`Authorization: Bearer <access_token>`) with short-lived access token + refresh token endpoint (`POST /api/v1/auth/refresh/`), stored exclusively in `expo-secure-store`.
-  - All `/api/v1/` endpoints except `/auth/login/`, `/auth/2fa/verify/`, and `/auth/refresh/` require an authenticated user (`401 Unauthorized` otherwise).
-- **Standard Error Envelope (Proposed):**
+- **Authentication:** `Authorization: Bearer <accessToken>` (JWT via `djangorestframework-simplejwt`).
+  - Access Token TTL: `30 minutes`; Refresh Token TTL: `7 days` (`ROTATE_REFRESH_TOKENS=True`, `BLACKLIST_AFTER_ROTATION=True`).
+- **Standard Pagination Envelope (`GET` list endpoints):**
+  ```json
+  {
+    "count": 42,
+    "next": "http://localhost:8000/api/v1/documents/?page=2",
+    "previous": null,
+    "results": []
+  }
+  ```
+- **Standard Error Envelope:**
   ```json
   {
     "error": {
@@ -36,59 +29,69 @@ Before implementing `/api/v1/`, the backend/web maintainer and mobile team must 
     }
   }
   ```
-- **Standard Pagination Envelope (Proposed):**
-  ```json
-  {
-    "count": 42,
-    "next": "http://.../api/v1/documents/?page=2",
-    "previous": null,
-    "results": []
-  }
-  ```
 
 ---
 
-## 3. Proposed Endpoint Groups (Phase 3 Scope)
+## 2. Mobile Client Alignment Notes (`mobile/src/` Updates Needed)
 
-### A. Authentication & Profile
-| Method & Path | Purpose | Notes / Security Guardrails |
-| --- | --- | --- |
-| `POST /api/v1/auth/login/` | Authenticate username/password | Enforce same brute-force rate limit (`5` attempts / `15m` -> `429`). If 2FA enabled, return `require2fa: true` + short-lived `tempToken` (never issue full access token before 2FA). |
-| `POST /api/v1/auth/2fa/verify/` | Verify 6-digit TOTP with `tempToken` | Return `{ user, tokens }`. Rate-limit invalid TOTP attempts. |
-| `POST /api/v1/auth/refresh/` | Refresh expired access token | Rotate/blacklist refresh token on logout. |
-| `POST /api/v1/auth/logout/` | Revoke refresh token & audit log | Record `AuditLog(action='logout')`. |
-| `GET /api/v1/auth/me/` | Fetch current user profile, role, department, 2FA status | Used on app launch to validate stored token. |
+When updating the Expo mobile client to consume `/api/v1/`, align these client TypeScript expectations to the authoritative backend schema:
 
-### B. Documents & Space Scope
-| Method & Path | Purpose | Notes / Security Guardrails |
-| --- | --- | --- |
-| `GET /api/v1/documents/` | List/search permitted documents | Filter via `DocumentPolicy` (Personal + Department + Org Public spaces, respecting `confidentiality`). Query params: `search`, `category`, `status`, `space`, `page`. |
-| `GET /api/v1/documents/{id}/` | Document metadata, versions, comments | Enforce `DocumentPolicy.can_view(user, doc)`. Return `404` or `403` for unauthorized/deleted docs. |
-| `GET /api/v1/documents/{id}/file/` | Stream decrypted preview or download | Enforce `DocumentPolicy.can_view`, log `preview`/`download` in `AuditLog`, set `Cache-Control: private, no-store`. |
-| `POST /api/v1/documents/upload/` | Multipart file upload (`title`, `file`, `category`, `description`, `confidentiality`, `tags`) | Enforce upload RBAC, `validate_file_size` (`10MB`), `validate_file_extension`, encrypt via `EncryptedFileSystemStorage`. |
-| `GET /api/v1/documents/categories/` | List categories with permitted counts | Used for upload & filter pickers. |
-| `POST /api/v1/documents/{id}/favorite/` | Toggle bookmark/favorite | Only on viewable non-deleted documents. |
-
-### C. Organization Templates (Proposed)
-| Method & Path | Purpose | Notes / Security Guardrails |
-| --- | --- | --- |
-| `GET /api/v1/templates/` | List active organization & department templates | Visible to Employees/Managers/CEO within allowed space. |
-| `GET /api/v1/templates/{id}/download/` | Download template starter file | Read-only for standard employees; Admin/authorized staff manage templates on Web. |
-
-### D. Digital Signatures (Employee Request → Manager/CEO Sign)
-| Method & Path | Purpose | Notes / Security Guardrails |
-| --- | --- | --- |
-| `GET /api/v1/signatures/pending/` | List `SignatureRequest` items assigned to current user (`status='pending'`) | Primary mobile inbox for Managers and CEO. |
-| `GET /api/v1/signatures/sent/` | List `SignatureRequest` items sent by current user | Lets Employees track pending/signed/declined status. |
-| `POST /api/v1/documents/{id}/signature-requests/` | Request signature from Manager/CEO (`assigned_to`, `message`) | Requires `DocumentPolicy.can_view(user, doc)` and valid assignee. |
-| `POST /api/v1/signatures/{requestId}/sign/` | Sign assigned request (`signature` base64, `signer_title`, `notes`, or `use_saved`) | Verify `request.assigned_to == user` and `status == 'pending'`; delegate to `signature_service.execute_document_signature`. |
-| `POST /api/v1/signatures/{requestId}/decline/` | Decline assigned request (`reason`) | Verify `request.assigned_to == user` and `status == 'pending'`; delegate to `signature_service.decline_signature_request`. |
+1. **2FA Login Handoff (`AuthContext.tsx`):**
+   - `POST /api/v1/auth/login/` returns `{"require2fa": true, "tempToken": "...", "user": null, "tokens": null}` when 2FA is active. Only save `tokens.accessToken` when `require2fa === false` (or after `POST /api/v1/auth/2fa/verify/`).
+2. **Document Status Values:**
+   - Backend uses `'draft' | 'review' | 'approved' | 'archived'` (plus `statusDisplay` localized label from Django). Update `DocumentItem.status` in `mobile/src/types/document.ts`.
+3. **Paginated Signatures & Templates:**
+   - `GET /api/v1/signatures/pending/`, `GET /api/v1/signatures/sent/`, and `GET /api/v1/templates/` return the standard `{count, next, previous, results}` pagination envelope (not raw arrays).
+4. **Signature Request Status:**
+   - Backend uses `'pending' | 'signed' | 'declined'` (plus `statusDisplay`).
 
 ---
 
-## 4. Implementation Gate
+## 3. Implemented Endpoints Inventory
 
-Before writing any `/api/v1/` serializer, URL, or view:
-1. Maintainer approves the authentication mechanism (JWT vs. alternative) and Space Scope/Department schema.
-2. Maintainer approves adding DRF/JWT/CORS dependencies to `backend/requirements.txt`.
-3. Backend tests (`APITestCase`) are planned alongside every endpoint to verify authentication, RBAC, confidentiality isolation, and encrypted file handling.
+### A. System & Authentication
+| Method & Path | Auth | Request Body | Response |
+| --- | --- | --- | --- |
+| `GET /api/v1/health/` | Public | — | `{"status": "ok", "version": "v1"}` |
+| `POST /api/v1/auth/login/` | Public | `{"username", "password"}` | `{"require2fa": false, "user": {...}, "tokens": {"accessToken", "refreshToken"}}` or `{"require2fa": true, "tempToken": "..."}` (`429` on brute-force lockout) |
+| `POST /api/v1/auth/2fa/verify/` | Public | `{"tempToken", "code"}` | `{"require2fa": false, "user": {...}, "tokens": {...}}` (`429` after 5 failed TOTP attempts) |
+| `POST /api/v1/auth/refresh/` | Public | `{"refreshToken"}` | `{"accessToken", "refreshToken"}` |
+| `POST /api/v1/auth/logout/` | Bearer | `{"refreshToken"}` *(optional)* | `{"success": true}` (blacklists refresh token + logs `logout`) |
+| `GET /api/v1/auth/me/` | Bearer | — | `{"id", "username", "email", "firstName", "lastName", "fullName", "department", "role", "is2faEnabled"}` |
+
+### B. Documents, Categories, Tags, Trash & Templates
+| Method & Path | Auth | Query / Body | Behavior |
+| --- | --- | --- | --- |
+| `GET /api/v1/documents/` | Bearer | `?search=&category=&status=&confidentiality=&tag=&file_type=&sort=&tab=&space=&page=&page_size=` | Paginated documents strictly scoped by `policies.scope_documents_for_user`. `space` supports `personal`, `department`, `public`. |
+| `POST /api/v1/documents/upload/` | Bearer | `multipart/form-data`: `title`, `file`, optional `description`, `category`, `status`, `confidentiality`, `tags` | Validates size/extension, encrypts with Fernet, extracts PDF text, assigns user department, logs `upload`. |
+| `GET /api/v1/documents/{id}/` | Bearer | — | Document detail with `versions`, `comments`, `canEdit`, `canDelete`, `canShare`, `isFavorite`, `requiresSignature`. |
+| `PATCH /api/v1/documents/{id}/` | Bearer | `title`, `description`, `category`, `status`, `confidentiality`, `tags`, optional `file` + `versionNote` | Requires `can_edit_document`; snapshots previous file as `DocumentVersion`, logs `edit`. |
+| `DELETE /api/v1/documents/{id}/` | Bearer | — | Soft-deletes document to trash (`can_edit_document`), logs `delete`. |
+| `GET /api/v1/documents/{id}/file/` | Bearer | `?download=0\|1` | Decrypts and streams binary content (`Cache-Control: private, no-store`), logs `preview` or `download`. |
+| `GET /api/v1/documents/categories/` | Bearer | — | Categories with user-scoped `docCount`. |
+| `GET /api/v1/documents/tags/` | Bearer | — | Tags with user-scoped `docCount`. |
+| `POST /api/v1/documents/{id}/favorite/` | Bearer | — | Toggles bookmark -> `{"favorited": bool, "totalFavorites": int}`. |
+| `POST /api/v1/documents/{id}/comments/` | Bearer | `{"comment"}` | Adds comment (`201`) + logs `comment`. |
+| `DELETE /api/v1/documents/comments/{comment_id}/` | Bearer | — | Deletes own comment (or Admin). |
+| `POST /api/v1/documents/{id}/share/` | Bearer | `{"allowDownload": bool, "expiresInDays": int\|null}` | Requires `can_share_document` (blocks `restricted` for non-admin), logs `share`. |
+| `GET /api/v1/documents/trash/` | Bearer | `?page=` | Paginated soft-deleted documents visible to user. |
+| `POST /api/v1/documents/{id}/restore/` | Bearer | — | Restores from trash (`can_edit_document`), logs `restore`. |
+| `GET /api/v1/templates/` | Bearer | `?category=&search=&page=` | Paginated active Org & user-Department templates. |
+| `GET /api/v1/templates/{id}/download/` | Bearer | — | Decrypts and downloads template file + logs `download`. |
+
+### C. Digital Signatures, Notifications (SSE) & Audit Logs
+| Method & Path | Auth | Request / Query | Behavior |
+| --- | --- | --- | --- |
+| `GET /api/v1/signatures/pending/` | Bearer | `?page=` | Paginated pending `SignatureRequest` inbox for current user. |
+| `GET /api/v1/signatures/sent/` | Bearer | `?page=` | Paginated `SignatureRequest` items sent by current user. |
+| `GET /api/v1/signatures/signers/` | Bearer | — | Active colleagues (`id`, `username`, `fullName`, `role`, `department`) for request assignment. |
+| `POST /api/v1/documents/{id}/signature-requests/` | Bearer | `{"assignedTo": userId, "message": "..."}` | Creates `SignatureRequest` (`201`) on viewable document and triggers SSE + email notification. |
+| `POST /api/v1/signatures/{requestId}/sign/` | Bearer | `{"signature": "data:image/...", "useSaved": bool, "signerTitle", "signatureType", "notes"}` | Verifies assignee + pending state, executes SHA-256 signature, approves `review` docs, logs `sign`, notifies owner. |
+| `POST /api/v1/signatures/{requestId}/decline/` | Bearer | `{"reason": "..."}` | Declines pending assigned request, logs `decline`, notifies requester. |
+| `GET / PUT /api/v1/signatures/saved/` | Bearer | `{"signatureDataUrl", "title"}` *(on PUT)* | Fetch or update saved 1-click profile signature. |
+| `GET /api/v1/signatures/certificates/{certificateId}/` | Bearer | — | Verifies SHA-256 document integrity (`isDocumentIntact`). |
+| `GET /api/v1/notifications/` | Bearer | `?unread=0\|1&page=` | Paginated notification inbox plus `unreadCount`. |
+| `GET /api/v1/notifications/stream/` | Bearer | Header `Last-Event-ID` or `?lastEventId=&once=1` | Real-time SSE (`text/event-stream`) emitting `connected` and `notification` events. |
+| `POST /api/v1/notifications/{id}/read/` | Bearer | — | Marks notification as read and returns updated `unreadCount`. |
+| `POST /api/v1/notifications/read-all/` | Bearer | — | Marks all user unread notifications as read. |
+| `GET /api/v1/audit-logs/` | Admin / Manager / CEO | `?action=&user=&document=&search=&page=` | Paginated enterprise audit trail (`403` for standard employees). |

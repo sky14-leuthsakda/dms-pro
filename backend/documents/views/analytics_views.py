@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from accounts.services import auth_service
 from ..models import AuditLog
-from .. import selectors
+from .. import policies, selectors
 
 
 @login_required(login_url='/login/')
@@ -78,6 +78,8 @@ def dashboard_metrics_api(request):
 @login_required(login_url='/login/')
 def audit_log_list(request):
     """ໜ້າ Audit Logs ພ້ອມ Filter ຕາມ Action, User ແລະ Search Query"""
+    if not policies.can_view_audit_logs(request.user):
+        raise PermissionDenied
     action_filter = request.GET.get('action', '')
     user_filter = request.GET.get('user', '')
     search = request.GET.get('q', '').strip()
@@ -105,6 +107,8 @@ def audit_log_list(request):
 @login_required(login_url='/login/')
 def audit_log_export_csv(request):
     """Export Audit Log ເປັນ CSV ພ້ອມ UTF-8 BOM ສຳລັບ Microsoft Excel"""
+    if not policies.can_view_audit_logs(request.user):
+        raise PermissionDenied
     response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
     timestamp = timezone.now().strftime('%Y%m%d_%H%M%S')
     response['Content-Disposition'] = f'attachment; filename="audit_log_{timestamp}.csv"'
@@ -130,7 +134,7 @@ def audit_log_export_csv(request):
 def quick_search_api(request):
     """API ສຳລັບ Command Palette (Ctrl+K) Global Search"""
     query = request.GET.get('q', '').strip()
-    data = selectors.get_quick_search_results(query)
+    data = selectors.get_quick_search_results(query, user=request.user)
 
     doc_results = []
     for d in data['documents']:

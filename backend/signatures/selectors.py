@@ -2,11 +2,12 @@ from .models import DocumentSignature, SignatureRequest, SavedSignature
 
 
 def get_pending_signature_requests(user):
-    """ດຶງລາຍການຄຳຮ້ອງຂໍເຊັນທີ່ຖືກມອບໝາຍໃຫ້ user (Pending)"""
+    """Return pending signature requests assigned to the user for active documents."""
     return SignatureRequest.objects.filter(
         assigned_to=user,
-        status='pending'
-    ).select_related('document', 'requester')
+        status='pending',
+        document__is_deleted=False,
+    ).select_related('document', 'document__category', 'document__department', 'document__uploaded_by', 'requester')
 
 
 def get_user_completed_signatures(user):
@@ -17,10 +18,11 @@ def get_user_completed_signatures(user):
 
 
 def get_user_sent_signature_requests(user):
-    """ດຶງລາຍການຄຳຮ້ອງຂໍເຊັນທີ່ user ສົ່ງຫາຄົນອື່ນ"""
+    """Return signature requests initiated by the user for active documents."""
     return SignatureRequest.objects.filter(
-        requester=user
-    ).select_related('document', 'assigned_to').order_by('-created_at')
+        requester=user,
+        document__is_deleted=False,
+    ).select_related('document', 'document__category', 'document__department', 'document__uploaded_by', 'assigned_to').order_by('-created_at')
 
 
 def get_user_saved_signature(user):
@@ -36,8 +38,19 @@ def get_signature_by_certificate_id(certificate_id):
 
 
 def get_signature_request_by_id(request_id, user):
-    """ດຶງ SignatureRequest ຕາມ ID ສຳລັບ user ທີ່ໄດ້ຮັບມອບໝາຍ"""
-    return SignatureRequest.objects.filter(
+    """Return a SignatureRequest by ID assigned to the given user."""
+    return SignatureRequest.objects.select_related(
+        'document', 'requester', 'assigned_to'
+    ).filter(
         pk=request_id,
-        assigned_to=user
+        assigned_to=user,
+        document__is_deleted=False,
     ).first()
+
+
+def get_signature_request_detail(request_id):
+    """Return a SignatureRequest with related document and participants."""
+    return SignatureRequest.objects.select_related(
+        'document', 'document__category', 'document__department', 'document__uploaded_by',
+        'requester', 'assigned_to',
+    ).filter(pk=request_id, document__is_deleted=False).first()
