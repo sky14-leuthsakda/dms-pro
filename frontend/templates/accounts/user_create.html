@@ -56,13 +56,26 @@
                     <input type="password" name="password" class="modern-input w-100" placeholder="ປ້ອນລະຫັດຜ່ານ..." required>
                 </div>
 
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ພະແນກ (Department)</label>
+                    <select name="department_id" class="modern-input w-100">
+                        <option value="">— ບໍ່ລະບຸພະແນກ (ທົ່ວອົງກອນ) —</option>
+                        {% for dept in departments %}
+                        <option value="{{ dept.id }}" {% if selected_department_id == dept.id %}selected{% endif %}>
+                            {{ dept.name }}{% if dept.code %} ({{ dept.code }}){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
                 <div class="mb-4">
                     <label class="form-label fw-bold" style="font-size:13px">ບົດບາດ / ສິດ</label>
                     <select name="role" class="modern-input w-100">
-                        <option value="user">ຜູ້ໃຊ້ທົ່ວໄປ (ເບິ່ງ ແລະ ອັບໂຫຼດເອກະສານ)</option>
-                        <option value="editor">ຜູ້ແກ້ໄຂ (ແກ້ໄຂ ແລະ ຈັດການເອກະສານ)</option>
-                        <option value="manager">ຜູ້ຈັດການ (ເບິ່ງພາບລວມລະບົບ)</option>
-                        <option value="admin">ຜູ້ດູແລລະບົບ</option>
+                        <option value="user" {% if selected_role == 'user' %}selected{% endif %}>ຜູ້ໃຊ້ທົ່ວໄປ / ພະນັກງານ (ອັບໂຫຼດ ແລະ ຂໍລາຍເຊັນ)</option>
+                        <option value="editor" {% if selected_role == 'editor' %}selected{% endif %}>ຜູ້ແກ້ໄຂ (ແກ້ໄຂ ແລະ ຈັດການເອກະສານ)</option>
+                        <option value="manager" {% if selected_role == 'manager' %}selected{% endif %}>ຜູ້ຈັດການພະແນກ (ອະນຸມັດ ແລະ ເຊັນເອກະສານ)</option>
+                        <option value="ceo" {% if selected_role == 'ceo' %}selected{% endif %}>ປະທານບໍລິສັດ / CEO (ອະນຸມັດ, ເຊັນ ແລະ ຕາປະທັບ)</option>
+                        <option value="admin" {% if selected_role == 'admin' %}selected{% endif %}>ຜູ້ດູແລລະບົບ (Admin)</option>
                     </select>
                 </div>
 

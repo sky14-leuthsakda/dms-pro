@@ -1,3 +1,5 @@
+from typing import Optional
+
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -46,22 +48,22 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'avatarUrl',
         ]
 
-    def get_fullName(self, obj):
+    def get_fullName(self, obj) -> str:
         return obj.get_full_name().strip() or obj.username
 
-    def get_department(self, obj):
+    def get_department(self, obj) -> Optional[str]:
         profile = getattr(obj, 'profile', None)
         if profile and profile.department:
             return profile.department.name
         return None
 
-    def get_role(self, obj):
+    def get_role(self, obj) -> str:
         return _resolve_user_role(obj)
 
-    def get_is2faEnabled(self, obj):
+    def get_is2faEnabled(self, obj) -> bool:
         return auth_service.user_has_2fa_enabled(obj)
 
-    def get_avatarUrl(self, obj):
+    def get_avatarUrl(self, obj) -> Optional[str]:
         profile = getattr(obj, 'profile', None)
         if not profile or not profile.avatar:
             return None

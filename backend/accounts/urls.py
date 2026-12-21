@@ -6,6 +6,7 @@ urlpatterns = [
     path('logout/', views.user_logout, name='logout'),
     path('users/', views.user_list, name='user_list'),
     path('users/create/', views.user_create, name='user_create'),
+    path('users/<int:pk>/edit/', views.user_edit, name='user_edit'),
     path('users/delete/<int:pk>/', views.user_delete, name='user_delete'),
 
     # Two-Factor Authentication & Profile

@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import HttpResponse
 from django.urls import NoReverseMatch, reverse
+from drf_spectacular.utils import OpenApiTypes, extend_schema
 from rest_framework import status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -47,6 +48,7 @@ class PendingSignatureListAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Signatures'], summary='List pending signature requests', responses={200: SignatureRequestSerializer(many=True)})
     def get(self, request):
         pending = sig_selectors.get_pending_signature_requests(request.user)
         paginator = StandardResultsSetPagination()
@@ -60,6 +62,7 @@ class SentSignatureListAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Signatures'], summary='List sent signature requests', responses={200: SignatureRequestSerializer(many=True)})
     def get(self, request):
         sent = sig_selectors.get_user_sent_signature_requests(request.user)
         paginator = StandardResultsSetPagination()
@@ -73,6 +76,7 @@ class SignatureRequestCreateAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Signatures'], summary='Create signature request for document', request=SignatureRequestCreateSerializer, responses={201: SignatureRequestSerializer})
     def post(self, request, pk):
         document = doc_selectors.get_document_by_id(pk, user=request.user)
         if not document:
@@ -115,6 +119,7 @@ class SignSignatureRequestAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Signatures'], summary='Sign assigned document request', request=SignDocumentActionSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, request_id):
         sig_req = sig_selectors.get_signature_request_detail(request_id)
         if not sig_req:
@@ -234,6 +239,7 @@ class DeclineSignatureRequestAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Signatures'], summary='Decline assigned signature request', request=DeclineSignatureActionSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, request_id):
         sig_req = sig_selectors.get_signature_request_detail(request_id)
         if not sig_req:
@@ -276,12 +282,14 @@ class SavedSignatureAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Signatures'], summary='Get legacy saved profile signature', responses={200: SavedSignatureSerializer})
     def get(self, request):
         saved_sig = sig_selectors.get_user_saved_signature(request.user)
         if not saved_sig:
             return Response({'signatureDataUrl': None, 'title': '', 'updatedAt': None}, status=status.HTTP_200_OK)
         return Response(SavedSignatureSerializer(saved_sig).data, status=status.HTTP_200_OK)
 
+    @extend_schema(tags=['Signatures'], summary='Save legacy profile signature', request=SavedSignatureSerializer, responses={200: SavedSignatureSerializer})
     def put(self, request):
         serializer = SavedSignatureSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -298,6 +306,7 @@ class CertificateVerifyAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Signatures'], summary='Verify digital signature certificate', responses={200: DocumentSignatureSerializer})
     def get(self, request, certificate_id):
         sig = sig_selectors.get_signature_by_certificate_id(certificate_id)
         if not sig or not policies.can_view_document(request.user, sig.document):
@@ -310,6 +319,7 @@ class SignerDirectoryAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Signatures'], summary='List active signers directory', responses={200: SignerOptionSerializer(many=True)})
     def get(self, request):
         users = (
             User.objects.filter(is_active=True)
@@ -326,6 +336,7 @@ class CertificatePDFDownloadAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Signatures'], summary='Download stamped certificate PDF', responses={(200, 'application/pdf'): OpenApiTypes.BINARY})
     def get(self, request, certificate_id):
         sig = sig_selectors.get_signature_by_certificate_id(certificate_id)
         if not sig or not policies.can_view_document(request.user, sig.document):
@@ -367,6 +378,7 @@ class PersonalSignatureListCreateAPIView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(tags=['Personal Signatures'], summary='List personal signatures', responses={200: PersonalSignatureSerializer(many=True)})
     def get(self, request):
         sigs = sig_selectors.get_user_personal_signatures(request.user)
         paginator = StandardResultsSetPagination()
@@ -374,6 +386,7 @@ class PersonalSignatureListCreateAPIView(APIView):
         serializer = PersonalSignatureSerializer(page, many=True, context={'request': request})
         return paginator.get_paginated_response(serializer.data)
 
+    @extend_schema(tags=['Personal Signatures'], summary='Create personal signature', request=PersonalSignatureSerializer, responses={201: PersonalSignatureSerializer})
     def post(self, request):
         serializer = PersonalSignatureSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
@@ -406,6 +419,7 @@ class PersonalSignatureDetailAPIView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(tags=['Personal Signatures'], summary='Get personal signature', responses={200: PersonalSignatureSerializer})
     def get(self, request, pk):
         personal_sig = sig_selectors.get_personal_signature_by_id(pk, user=request.user)
         if not personal_sig:
@@ -415,6 +429,7 @@ class PersonalSignatureDetailAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
+    @extend_schema(tags=['Personal Signatures'], summary='Update personal signature', request=PersonalSignatureSerializer, responses={200: PersonalSignatureSerializer})
     def patch(self, request, pk):
         personal_sig = sig_selectors.get_personal_signature_by_id(pk, user=request.user)
         if not personal_sig:
@@ -450,6 +465,7 @@ class PersonalSignatureDetailAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
+    @extend_schema(tags=['Personal Signatures'], summary='Delete personal signature', responses={200: OpenApiTypes.OBJECT})
     def delete(self, request, pk):
         personal_sig = sig_selectors.get_personal_signature_by_id(pk, user=request.user)
         if not personal_sig:
@@ -468,6 +484,7 @@ class PersonalSignatureImageAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Personal Signatures'], summary='Stream personal signature image', responses={(200, 'image/png'): OpenApiTypes.BINARY})
     def get(self, request, pk):
         personal_sig = sig_selectors.get_personal_signature_by_id(pk, user=request.user)
         if not personal_sig or not personal_sig.image:
@@ -489,6 +506,7 @@ class OrganizationStampListCreateAPIView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(tags=['Organization Stamps'], summary='List organization/department stamps (CEO/Admin)', responses={200: OrganizationStampSerializer(many=True)})
     def get(self, request):
         if not sig_policies.can_view_stamps(request.user):
             return _error_response(
@@ -517,6 +535,7 @@ class OrganizationStampListCreateAPIView(APIView):
         serializer = OrganizationStampSerializer(page, many=True, context={'request': request})
         return paginator.get_paginated_response(serializer.data)
 
+    @extend_schema(tags=['Organization Stamps'], summary='Create organization/department stamp (CEO/Admin)', request=OrganizationStampSerializer, responses={201: OrganizationStampSerializer})
     def post(self, request):
         if not sig_policies.can_manage_stamps(request.user):
             return _error_response(
@@ -556,6 +575,7 @@ class OrganizationStampDetailAPIView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(tags=['Organization Stamps'], summary='Get organization stamp (CEO/Admin)', responses={200: OrganizationStampSerializer})
     def get(self, request, pk):
         if not sig_policies.can_view_stamps(request.user):
             return _error_response(
@@ -571,6 +591,7 @@ class OrganizationStampDetailAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
+    @extend_schema(tags=['Organization Stamps'], summary='Update organization stamp (CEO/Admin)', request=OrganizationStampSerializer, responses={200: OrganizationStampSerializer})
     def patch(self, request, pk):
         if not sig_policies.can_manage_stamps(request.user):
             return _error_response(
@@ -615,6 +636,7 @@ class OrganizationStampDetailAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
+    @extend_schema(tags=['Organization Stamps'], summary='Delete organization stamp (CEO/Admin)', responses={200: OpenApiTypes.OBJECT})
     def delete(self, request, pk):
         if not sig_policies.can_manage_stamps(request.user):
             return _error_response(
@@ -639,6 +661,7 @@ class OrganizationStampImageAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Organization Stamps'], summary='Stream organization stamp image (CEO/Admin)', responses={(200, 'image/png'): OpenApiTypes.BINARY})
     def get(self, request, pk):
         if not sig_policies.can_view_stamps(request.user):
             return _error_response(

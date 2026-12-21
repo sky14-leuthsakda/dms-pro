@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+
+{% block title %}ແກ້ໄຂຜູ້ໃຊ້ — DMS PRO{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-7 col-lg-6">
+
+        <a href="{% url 'user_list' %}" class="btn-glass mb-3">
+            <i class="bi bi-arrow-left me-1"></i> ກັບໄປລາຍຊື່ຜູ້ໃຊ້
+        </a>
+
+        <div class="modern-card p-4 p-md-5">
+            <div class="text-center mb-4">
+                <div class="avatar-circle mx-auto mb-3" style="width:52px;height:52px;font-size:24px">
+                    <i class="bi bi-person-gear"></i>
+                </div>
+                <h4 class="fw-bold mb-1">ແກ້ໄຂຜູ້ໃຊ້ @{{ target_user.username }}</h4>
+                <p class="text-muted" style="font-size:13px">ອັບເດດຂໍ້ມູນ, ພະແນກ, ສິດການເຂົ້າເຖິງ ແລະ ສະຖານະບັນຊີ</p>
+            </div>
+
+            {% if error %}
+            <div class="alert alert-danger d-flex align-items-center gap-2 border-0 rounded-3 mb-4" style="background:var(--danger-light);color:var(--danger);font-size:13px">
+                <i class="bi bi-exclamation-circle-fill fs-5"></i>
+                <div>{{ error }}</div>
+            </div>
+            {% endif %}
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ຊື່ບັນຊີ</label>
+                    <input type="text" class="modern-input w-100" value="{{ target_user.username }}" disabled>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <label class="form-label fw-bold" style="font-size:13px">ຊື່</label>
+                        <input type="text" name="first_name" class="modern-input w-100" placeholder="ຊື່ແທ້..." value="{{ first_name|default:'' }}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-bold" style="font-size:13px">ນາມສະກຸນ</label>
+                        <input type="text" name="last_name" class="modern-input w-100" placeholder="ນາມສະກຸນ..." value="{{ last_name|default:'' }}">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ອີເມວ</label>
+                    <input type="email" name="email" class="modern-input w-100" placeholder="name@example.com" value="{{ email|default:'' }}">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ພະແນກ (Department)</label>
+                    <select name="department_id" class="modern-input w-100">
+                        <option value="">— ບໍ່ລະບຸພະແນກ (ທົ່ວອົງກອນ) —</option>
+                        {% for dept in departments %}
+                        <option value="{{ dept.id }}" {% if selected_department_id == dept.id %}selected{% endif %}>
+                            {{ dept.name }}{% if dept.code %} ({{ dept.code }}){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ບົດບາດ / ສິດ</label>
+                    <select name="role" class="modern-input w-100">
+                        <option value="user" {% if selected_role == 'user' %}selected{% endif %}>ຜູ້ໃຊ້ທົ່ວໄປ / ພະນັກງານ (ອັບໂຫຼດ ແລະ ຂໍລາຍເຊັນ)</option>
+                        <option value="editor" {% if selected_role == 'editor' %}selected{% endif %}>ຜູ້ແກ້ໄຂ (ແກ້ໄຂ ແລະ ຈັດການເອກະສານ)</option>
+                        <option value="manager" {% if selected_role == 'manager' %}selected{% endif %}>ຜູ້ຈັດການພະແນກ (ອະນຸມັດ ແລະ ເຊັນເອກະສານ)</option>
+                        <option value="ceo" {% if selected_role == 'ceo' %}selected{% endif %}>ປະທານບໍລິສັດ / CEO (ອະນຸມັດ, ເຊັນ ແລະ ຕາປະທັບ)</option>
+                        <option value="admin" {% if selected_role == 'admin' %}selected{% endif %}>ຜູ້ດູແລລະບົບ (Admin)</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold" style="font-size:13px">ຕັ້ງລະຫັດຜ່ານໃໝ່ (ທາງເລືອກ — ປະຫວ່າງຖ້າບໍ່ປ່ຽນ)</label>
+                    <input type="password" name="new_password" class="modern-input w-100" placeholder="ປ້ອນລະຫັດຜ່ານໃໝ່ຖ້າຕ້ອງການປ່ຽນ...">
+                </div>
+
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="isActiveSwitch" name="is_active" {% if is_active %}checked{% endif %}>
+                    <label class="form-check-label fw-semibold" for="isActiveSwitch" style="font-size:13.5px">
+                        ເປີດໃຊ້ງານບັນຊີນີ້ (Active)
+                    </label>
+                </div>
+
+                {% if is_2fa_enabled %}
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" id="reset2faCheck" name="reset_2fa">
+                    <label class="form-check-label text-warning fw-semibold" for="reset2faCheck" style="font-size:13.5px">
+                        ປິດ / ຣີເຊັດ 2FA ໃຫ້ຜູ້ໃຊ້ນີ້ (ກໍລະນີເສຍອຸປະກອນ Authenticator)
+                    </label>
+                </div>
+                {% else %}
+                <div class="mb-4"></div>
+                {% endif %}
+
+                <div class="d-flex align-items-center justify-content-between gap-3">
+                    <a href="{% url 'user_list' %}" class="btn-glass">ຍົກເລີກ</a>
+                    <button type="submit" class="btn-primary-gradient px-4 py-2">
+                        <i class="bi bi-check2-circle me-1"></i> ບັນທຶກການແກ້ໄຂ
+                    </button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}
