@@ -12,7 +12,7 @@ from ..services import comment_service
 @require_POST
 def document_comment_create(request, pk):
     """ເພີ່ມຄຳເຫັນໃສ່ເອກະສານ"""
-    document = selectors.get_document_by_id(pk)
+    document = selectors.get_document_by_id(pk, user=request.user)
     if not document:
         raise Http404("Document not found")
 

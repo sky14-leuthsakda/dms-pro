@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from ..models import Document, Category, Tag
 from ..forms import DocumentForm, DocumentCommentForm, DocumentShareForm
-from .. import selectors
+from .. import policies, selectors
 from ..services import document_service
 
 
@@ -73,7 +73,7 @@ def document_list(request):
 @login_required(login_url='/login/')
 def document_detail(request, pk):
     """ໜ້າເບິ່ງລາຍລະອຽດເອກະສານ, ປະຫວັດ, ຄຳເຫັນ, ການແບ່ງປັນ"""
-    document = selectors.get_document_detail(pk)
+    document = selectors.get_document_detail(pk, user=request.user)
     if not document:
         raise Http404("Document not found")
 
@@ -132,7 +132,7 @@ def document_upload(request):
 @login_required(login_url='/login/')
 def document_edit(request, pk):
     """ແກ້ໄຂເອກະສານ"""
-    document = selectors.get_document_by_id(pk)
+    document = selectors.get_document_by_id(pk, user=request.user)
     if not document:
         raise Http404("Document not found")
 
@@ -171,7 +171,7 @@ def document_edit(request, pk):
 @login_required(login_url='/login/')
 def document_delete(request, pk):
     """Soft delete (ຍ້າຍໄປຖັງຂີ້ເຫຍື້ອ)"""
-    document = selectors.get_document_by_id(pk)
+    document = selectors.get_document_by_id(pk, user=request.user)
     if not document:
         raise Http404("Document not found")
 
@@ -222,11 +222,11 @@ def document_restore(request, pk):
 @login_required(login_url='/login/')
 def document_permanent_delete(request, pk):
     """ລົບເອກະສານຖາວອນອອກຈາກລະບົບ"""
-    document = selectors.get_document_by_id(pk, include_deleted=True)
+    document = selectors.get_document_by_id(pk, include_deleted=True, user=request.user)
     if not document or not document.is_deleted:
         raise Http404("Document not found in trash")
 
-    if not (request.user.is_staff or request.user.is_superuser or document.uploaded_by == request.user):
+    if not policies.can_permanent_delete_document(request.user, document):
         messages.error(request, 'ທ່ານບໍ່ມີສິດລົບຖາວອນເອກະສານນີ້')
         return redirect('trash_list')
 
@@ -254,7 +254,7 @@ def empty_trash(request):
 @require_POST
 def toggle_favorite(request, pk):
     """AJAX endpoint ສຳລັບຕິດດາວ/ຍົກເລີກຕິດດາວ (Bookmark)"""
-    document = selectors.get_document_by_id(pk)
+    document = selectors.get_document_by_id(pk, user=request.user)
     if not document:
         return JsonResponse({'status': 'error', 'message': 'Document not found'}, status=404)
 
@@ -300,7 +300,7 @@ def bulk_document_actions(request):
     elif action == 'category':
         cat_id = request.POST.get('target_category')
         if cat_id:
-            updated, cat = document_service.bulk_assign_category(documents, cat_id)
+            updated, cat = document_service.bulk_assign_category(documents, cat_id, user=request.user)
             if cat:
                 messages.success(request, f'ປ່ຽນໝວດໝູ່ເປັນ "{cat.name}" ຈຳນວນ {updated} ເອກະສານສຳເລັດ')
         return redirect('document_list')
@@ -312,7 +312,7 @@ def bulk_document_actions(request):
 @xframe_options_sameorigin
 def document_serve(request, pk):
     """ຖອດລະຫັດ ແລະ ສົ່ງໄຟລ໌ (ຮອງຮັບ Preview ແລະ Download)"""
-    document = selectors.get_document_by_id(pk, include_deleted=True)
+    document = selectors.get_document_by_id(pk, include_deleted=True, user=request.user)
     if not document:
         raise Http404("Document not found")
 

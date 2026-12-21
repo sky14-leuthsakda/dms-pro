@@ -32,7 +32,7 @@ def signature_dashboard(request):
 @login_required(login_url='/login/')
 def sign_document(request, doc_id):
     """ໜ້າຈໍເຊັນ Digital Signature ສຳລັບເອກະສານ"""
-    document = doc_selectors.get_document_by_id(doc_id)
+    document = doc_selectors.get_document_by_id(doc_id, user=request.user)
     if not document:
         raise Http404("Document not found")
 
@@ -151,7 +151,7 @@ def download_stamped_pdf(request, certificate_id):
 @login_required(login_url='/login/')
 def request_signature_create(request, doc_id):
     """ສົ່ງຄຳຮ້ອງຂໍໃຫ້ສະມາຊິກໃນທີມເຂົ້າມາເຊັນເອກະສານ"""
-    document = doc_selectors.get_document_by_id(doc_id)
+    document = doc_selectors.get_document_by_id(doc_id, user=request.user)
     if not document:
         raise Http404("Document not found")
 

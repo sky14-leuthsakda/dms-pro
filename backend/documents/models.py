@@ -57,6 +57,13 @@ class Document(models.Model):
         validators=[validate_file_size, validate_file_extension]
     )
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
+    department = models.ForeignKey(
+        'accounts.Department',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='documents',
+    )
     tags = models.ManyToManyField(Tag, blank=True, related_name='documents')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='approved')
     confidentiality = models.CharField(max_length=20, choices=CONFIDENTIALITY_CHOICES, default='internal')

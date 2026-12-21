@@ -4,8 +4,8 @@ from .models import Document, Category, Tag, DocumentVersion, AuditLog, Document
 
 @admin.register(Document)
 class DocumentAdmin(admin.ModelAdmin):
-    list_display = ('title', 'category', 'status', 'confidentiality', 'uploaded_by', 'file_size', 'download_count', 'is_deleted', 'created_at')
-    list_filter = ('status', 'confidentiality', 'category', 'is_deleted', 'created_at')
+    list_display = ('title', 'category', 'department', 'status', 'confidentiality', 'uploaded_by', 'file_size', 'download_count', 'is_deleted', 'created_at')
+    list_filter = ('status', 'confidentiality', 'department', 'category', 'is_deleted', 'created_at')
     search_fields = ('title', 'description', 'extracted_text', 'uploaded_by__username')
 
 

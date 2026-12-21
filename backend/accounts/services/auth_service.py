@@ -5,7 +5,7 @@ import qrcode
 from django.core.cache import cache
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User, Group
-from ..models import UserTwoFactor
+from ..models import UserProfile, UserTwoFactor
 from services.audit_service import log_enterprise_action  # pyrefly: ignore [missing-import]
 
 MAX_LOGIN_ATTEMPTS = 5
@@ -85,10 +85,14 @@ def generate_qr_base64(uri):
 
 
 def can_access_dashboard(user):
-    """Check whether the user has Admin, Superuser, or Manager dashboard access."""
+    """Check whether the user has Admin, Superuser, Manager, or CEO dashboard access."""
     if not user.is_authenticated:
         return False
-    return user.is_staff or user.is_superuser or user.groups.filter(name='Manager').exists()
+    return (
+        user.is_staff
+        or user.is_superuser
+        or user.groups.filter(name__in=['Manager', 'CEO']).exists()
+    )
 
 
 def get_post_login_page(user):
@@ -96,8 +100,8 @@ def get_post_login_page(user):
     return 'dashboard' if can_access_dashboard(user) else 'document_list'
 
 
-def create_user_account(username, password, email='', first_name='', last_name='', role='user'):
-    """Create a user account with hashed password and assign its role group."""
+def create_user_account(username, password, email='', first_name='', last_name='', role='user', department=None):
+    """Create a user account with hashed password, role group, and optional department."""
     is_staff = (role == 'admin')
     user = User.objects.create_user(
         username=username,
@@ -108,10 +112,16 @@ def create_user_account(username, password, email='', first_name='', last_name='
         is_staff=is_staff
     )
 
-    group_name = {'editor': 'Editor', 'manager': 'Manager'}.get(role)
+    group_name = {'editor': 'Editor', 'manager': 'Manager', 'ceo': 'CEO'}.get(role)
     if group_name:
         group, _ = Group.objects.get_or_create(name=group_name)
         user.groups.add(group)
+
+    if department is not None:
+        UserProfile.objects.update_or_create(
+            user=user,
+            defaults={'department': department},
+        )
 
     return user
 

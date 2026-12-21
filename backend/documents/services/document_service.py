@@ -6,31 +6,18 @@ from django.core.mail import send_mail
 from django.contrib.auth.models import User
 from django.utils import timezone
 from ..models import Document, DocumentFavorite, DocumentVersion, Category
+from .. import policies
 from services.audit_service import log_enterprise_action
 
 
 def can_user_edit_document(user, document):
-    """ກວດສອບສິດວ່າ user ສາມາດແກ້ໄຂ ຫຼື ລົບ document ນີ້ໄດ້ບໍ່"""
-    if not user or not user.is_authenticated:
-        return False
-    if user.is_staff or user.is_superuser:
-        return True
-    if user.groups.filter(name="Editor").exists() and document.uploaded_by == user:
-        return True
-    if document.uploaded_by == user:
-        return True
-    return False
+    """Delegate edit/delete authorization to centralized document policies."""
+    return policies.can_edit_document(user, document)
 
 
 def can_user_upload(user):
-    """ກວດສອບສິດວ່າ user ສາມາດອັບໂຫຼດເອກະສານໃໝ່ໄດ້ບໍ່"""
-    if not user or not user.is_authenticated:
-        return False
-    if user.is_staff or user.is_superuser:
-        return True
-    if user.groups.filter(name="Editor").exists():
-        return True
-    return True
+    """Delegate upload authorization to centralized document policies."""
+    return policies.can_upload_document(user)
 
 
 def extract_pdf_text(document):
@@ -77,9 +64,13 @@ def notify_admins_new_document(document):
 
 
 def create_document(form, user, uploaded_file=None, request=None):
-    """Business Logic ສຳລັບການອັບໂຫຼດເອກະສານໃໝ່"""
+    """Business logic for uploading a new document and scoping it to the user's department."""
     document = form.save(commit=False)
     document.uploaded_by = user
+    if document.department is None:
+        profile = getattr(user, 'profile', None)
+        if profile and profile.department_id:
+            document.department_id = profile.department_id
     if uploaded_file:
         document.file_size = uploaded_file.size
     document.save()
@@ -179,7 +170,7 @@ def bulk_download_zip_archive(documents, user, request=None):
     valid_count = 0
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
         for doc in documents:
-            if not doc.is_deleted:
+            if not doc.is_deleted and policies.can_view_document(user, doc):
                 try:
                     file_data = doc.file.read()
                     zip_file.writestr(doc.filename(), file_data)
@@ -220,12 +211,23 @@ def bulk_restore_documents(documents, user, request=None):
     return count
 
 
-def bulk_assign_category(documents, category_id):
-    """ປ່ຽນໝວດໝູ່ຫຼາຍເອກະສານພ້ອມກັນ"""
+def bulk_assign_category(documents, category_id, user=None):
+    """Bulk-assign category to active documents permitted for the requesting user."""
     category = Category.objects.filter(pk=category_id).first()
     if not category:
         return 0, None
-    updated = documents.filter(is_deleted=False).update(category=category)
+    if user is None:
+        updated = documents.filter(is_deleted=False).update(category=category)
+        return updated, category
+
+    editable_ids = [
+        doc.pk
+        for doc in documents.filter(is_deleted=False)
+        if policies.can_edit_document(user, doc)
+    ]
+    if not editable_ids:
+        return 0, category
+    updated = Document.objects.filter(pk__in=editable_ids).update(category=category)
     return updated, category
 
 

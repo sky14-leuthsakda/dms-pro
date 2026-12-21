@@ -6,46 +6,53 @@ from .models import (
     Document, AuditLog, Category, Tag, DocumentVersion,
     DocumentFavorite, DocumentComment, DocumentShare
 )
+from . import policies
 
 
-def get_document_by_id(pk, include_deleted=False):
-    """ດຶງ Document ຕາມ Primary Key"""
+def get_document_by_id(pk, include_deleted=False, user=None):
+    """Fetch a Document by primary key, optionally scoped to the requesting user."""
     qs = Document.objects.all() if include_deleted else Document.objects.filter(is_deleted=False)
-    return qs.filter(pk=pk).first()
+    document = qs.filter(pk=pk).first()
+    if document and user is not None and not policies.can_view_document(user, document):
+        return None
+    return document
 
 
-def get_document_detail(pk):
-    """ດຶງ Document ພ້ອມ Relations ສຳລັບໜ້າ Detail"""
-    return Document.objects.select_related(
-        'category', 'uploaded_by'
+def get_document_detail(pk, user=None):
+    """Fetch a Document with related objects for the detail view, scoped to user when provided."""
+    document = Document.objects.select_related(
+        'category', 'department', 'uploaded_by'
     ).prefetch_related(
         'tags', 'versions', 'comments__user', 'shares', 'signatures__signer'
     ).filter(pk=pk, is_deleted=False).first()
+    if document and user is not None and not policies.can_view_document(user, document):
+        return None
+    return document
 
 
 def get_user_favorite_ids(user):
-    """ດຶງ ID ເອກະສານທັງໝົດທີ່ User ຕິດດາວໄວ້"""
+    """Return the set of permitted Document IDs favorited by the user."""
     if not user.is_authenticated:
         return set()
+    scoped_docs = policies.scope_documents_for_user(user)
     return set(
         DocumentFavorite.objects.filter(
-            user=user, document__is_deleted=False
+            user=user, document__in=scoped_docs
         ).values_list('document_id', flat=True)
     )
 
 
 def get_document_tab_counts(user):
-    """ນັບຈຳນວນເອກະສານແຕ່ລະ Tab (All, Favorites, My Docs, Trash)"""
-    all_count = Document.objects.filter(is_deleted=False).count()
-    trash_count = Document.objects.filter(is_deleted=True).count()
+    """Return document counts per tab scoped to the user's visible spaces."""
+    scoped_docs = policies.scope_documents_for_user(user)
+    all_count = scoped_docs.count()
+    trash_count = get_trash_documents(user).count() if user.is_authenticated else 0
 
     if user.is_authenticated:
         favorites_count = DocumentFavorite.objects.filter(
-            user=user, document__is_deleted=False
+            user=user, document__in=scoped_docs
         ).count()
-        my_docs_count = Document.objects.filter(
-            is_deleted=False, uploaded_by=user
-        ).count()
+        my_docs_count = scoped_docs.filter(uploaded_by=user).count()
     else:
         favorites_count = 0
         my_docs_count = 0
@@ -61,12 +68,11 @@ def get_document_tab_counts(user):
 def filter_documents(user, query='', category_id='', status_filter='',
                      confidentiality_filter='', tag_id='', file_type='',
                      sort='newest', tab='all'):
-    """
-    Query Selector ສຳລັບກອງ ແລະ ຄົ້ນຫາເອກະສານ
-    """
-    documents = Document.objects.filter(
+    """Query selector for filtering and searching documents within the user's permitted spaces."""
+    base_qs = Document.objects.filter(
         is_deleted=False
-    ).select_related('category', 'uploaded_by').prefetch_related('tags')
+    ).select_related('category', 'department', 'uploaded_by').prefetch_related('tags')
+    documents = policies.scope_documents_for_user(user, base_qs)
 
     # Tab Filters
     if tab == 'favorites' and user.is_authenticated:
@@ -188,12 +194,13 @@ def get_audit_logs(action_filter='', user_filter='', search=''):
     return logs
 
 
-def get_quick_search_results(query):
-    """ດຶງຜົນການຄົ້ນຫາສຳລັບ Command Palette Global Search"""
+def get_quick_search_results(query, user=None):
+    """Return quick-search matches for the command palette scoped to the user."""
     if not query:
         return {'documents': [], 'categories': []}
 
-    docs = Document.objects.filter(is_deleted=False).filter(
+    base_qs = policies.scope_documents_for_user(user) if user is not None else Document.objects.filter(is_deleted=False)
+    docs = base_qs.filter(
         Q(title__icontains=query) | Q(extracted_text__icontains=query) | Q(tags__name__icontains=query)
     ).distinct()[:6]
 

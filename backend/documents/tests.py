@@ -187,3 +187,157 @@ class DMSTestCase(TestCase):
         self.assertContains(response, 'id="sidebarCollapseBtn"')
         self.assertEqual(response.content.decode().count('href="/profile/"'), 1)
         self.assertEqual(response.content.decode().count('href="/logout/"'), 1)
+
+
+class SpaceScopeAndSecurityPolicyTests(TestCase):
+    """Verify Department Space isolation, confidentiality rules, and RBAC guardrails."""
+
+    def setUp(self):
+        from accounts.models import Department
+        from accounts.services import auth_service
+        from signatures.models import SignatureRequest
+
+        self.SignatureRequest = SignatureRequest
+        self.dept_finance = Department.objects.create(name='Finance', code='FIN')
+        self.dept_hr = Department.objects.create(name='Human Resources', code='HR')
+
+        self.fin_employee = auth_service.create_user_account(
+            username='fin_emp',
+            password='Password123!',
+            role='user',
+            department=self.dept_finance,
+        )
+        self.fin_manager = auth_service.create_user_account(
+            username='fin_mgr',
+            password='Password123!',
+            role='manager',
+            department=self.dept_finance,
+        )
+        self.hr_employee = auth_service.create_user_account(
+            username='hr_emp',
+            password='Password123!',
+            role='user',
+            department=self.dept_hr,
+        )
+        self.ceo_user = auth_service.create_user_account(
+            username='ceo_exec',
+            password='Password123!',
+            role='ceo',
+        )
+
+        self.fin_internal_doc = Document.objects.create(
+            title='Finance Internal Policy',
+            file=SimpleUploadedFile('fin_internal.txt', b'Finance internal', content_type='text/plain'),
+            status='approved',
+            confidentiality='internal',
+            department=self.dept_finance,
+            uploaded_by=self.fin_manager,
+            file_size=16,
+        )
+        self.fin_confidential_doc = Document.objects.create(
+            title='Finance Confidential Payroll',
+            file=SimpleUploadedFile('fin_conf.txt', b'Finance confidential', content_type='text/plain'),
+            status='approved',
+            confidentiality='confidential',
+            department=self.dept_finance,
+            uploaded_by=self.fin_manager,
+            file_size=20,
+        )
+        self.fin_restricted_doc = Document.objects.create(
+            title='Finance Restricted Audit',
+            file=SimpleUploadedFile('fin_rest.txt', b'Finance restricted', content_type='text/plain'),
+            status='approved',
+            confidentiality='restricted',
+            department=self.dept_finance,
+            uploaded_by=self.ceo_user,
+            file_size=18,
+        )
+        self.org_public_doc = Document.objects.create(
+            title='Company Handbook',
+            file=SimpleUploadedFile('handbook.txt', b'Org public', content_type='text/plain'),
+            status='approved',
+            confidentiality='public',
+            uploaded_by=self.ceo_user,
+            file_size=10,
+        )
+
+    def test_department_and_confidentiality_visibility_rules(self):
+        # Finance employee sees public + Finance internal, but NOT Finance confidential/restricted
+        fin_emp_docs = selectors.filter_documents(self.fin_employee)
+        self.assertIn(self.org_public_doc, fin_emp_docs)
+        self.assertIn(self.fin_internal_doc, fin_emp_docs)
+        self.assertNotIn(self.fin_confidential_doc, fin_emp_docs)
+        self.assertNotIn(self.fin_restricted_doc, fin_emp_docs)
+
+        # HR employee sees public ONLY, not Finance internal/confidential/restricted
+        hr_emp_docs = selectors.filter_documents(self.hr_employee)
+        self.assertIn(self.org_public_doc, hr_emp_docs)
+        self.assertNotIn(self.fin_internal_doc, hr_emp_docs)
+        self.assertNotIn(self.fin_confidential_doc, hr_emp_docs)
+        self.assertNotIn(self.fin_restricted_doc, hr_emp_docs)
+
+        # Finance manager sees Finance confidential too, but not CEO's restricted doc
+        fin_mgr_docs = selectors.filter_documents(self.fin_manager)
+        self.assertIn(self.fin_confidential_doc, fin_mgr_docs)
+        self.assertNotIn(self.fin_restricted_doc, fin_mgr_docs)
+
+        # CEO sees all documents across spaces
+        ceo_docs = selectors.filter_documents(self.ceo_user)
+        self.assertIn(self.fin_internal_doc, ceo_docs)
+        self.assertIn(self.fin_confidential_doc, ceo_docs)
+        self.assertIn(self.fin_restricted_doc, ceo_docs)
+
+    def test_assigned_signer_can_view_restricted_document(self):
+        self.SignatureRequest.objects.create(
+            document=self.fin_restricted_doc,
+            requester=self.ceo_user,
+            assigned_to=self.hr_employee,
+        )
+        hr_client = Client()
+        hr_client.force_login(self.hr_employee)
+        self.assertEqual(
+            hr_client.get(reverse('document_detail', args=[self.fin_restricted_doc.pk])).status_code,
+            200,
+        )
+
+    def test_cross_department_detail_and_file_serve_return_404(self):
+        hr_client = Client()
+        hr_client.force_login(self.hr_employee)
+        self.assertEqual(
+            hr_client.get(reverse('document_detail', args=[self.fin_internal_doc.pk])).status_code,
+            404,
+        )
+        self.assertEqual(
+            hr_client.get(reverse('document_serve', args=[self.fin_confidential_doc.pk])).status_code,
+            404,
+        )
+
+    def test_audit_log_views_require_admin_manager_or_ceo_role(self):
+        emp_client = Client()
+        emp_client.force_login(self.fin_employee)
+        self.assertEqual(emp_client.get(reverse('audit_log_list')).status_code, 403)
+        self.assertEqual(emp_client.get(reverse('audit_log_export_csv')).status_code, 403)
+
+        ceo_client = Client()
+        ceo_client.force_login(self.ceo_user)
+        self.assertEqual(ceo_client.get(reverse('audit_log_list')).status_code, 200)
+        self.assertEqual(ceo_client.get(reverse('audit_log_export_csv')).status_code, 200)
+
+    def test_share_link_creation_requires_permission_and_blocks_restricted(self):
+        emp_client = Client()
+        emp_client.force_login(self.fin_employee)
+        self.assertEqual(
+            emp_client.post(reverse('document_share_create', args=[self.fin_internal_doc.pk])).status_code,
+            403,
+        )
+
+        ceo_client = Client()
+        ceo_client.force_login(self.ceo_user)
+        self.assertEqual(
+            ceo_client.post(reverse('document_share_create', args=[self.fin_restricted_doc.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            ceo_client.post(reverse('document_share_create', args=[self.fin_internal_doc.pk])).status_code,
+            302,
+        )
