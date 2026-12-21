@@ -1,5 +1,6 @@
 from django import forms
 
+from documents.validators import validate_image_file
 from .models import UserProfile
 
 
@@ -21,6 +22,5 @@ class ProfileImageForm(forms.ModelForm):
 
     def clean_avatar(self):
         avatar = self.cleaned_data['avatar']
-        if avatar.size > 5 * 1024 * 1024:
-            raise forms.ValidationError('ຂະໜາດຮູບຕ້ອງບໍ່ເກີນ 5 MB')
+        validate_image_file(avatar, max_size=5 * 1024 * 1024)
         return avatar

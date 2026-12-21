@@ -6,6 +6,7 @@ from django.http import JsonResponse, Http404, HttpResponse
 from django.urls import reverse
 
 from documents import selectors as doc_selectors
+from documents.validators import sanitize_download_filename
 from services.pdf_service import generate_qr_code_base64, stamp_signature_on_pdf
 
 from ..forms import SignDocumentForm, SignatureRequestForm
@@ -139,8 +140,9 @@ def download_stamped_pdf(request, certificate_id):
     try:
         stamped_pdf_bytes = stamp_signature_on_pdf(document.file, signature, verify_url=full_verify_url)
         response = HttpResponse(stamped_pdf_bytes, content_type='application/pdf')
-        filename = f"signed_{signature.certificate_id}.pdf"
+        filename = sanitize_download_filename(f"signed_{signature.certificate_id}.pdf", default='signed_document.pdf')
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        response['Cache-Control'] = 'private, no-store'
         return response
     except Exception as e:
         messages.error(request, f"ເກີດຂໍ້ຜິດພາດໃນການສ້າງໄຟລ໌ Stamped PDF: {str(e)}")

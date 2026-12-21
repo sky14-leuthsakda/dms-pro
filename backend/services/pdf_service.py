@@ -1,11 +1,13 @@
-import io
-import qrcode
 import base64
-from pypdf import PdfReader, PdfWriter
-from reportlab.lib.pagesizes import letter, A4
-from reportlab.pdfgen import canvas
-from reportlab.lib import colors
+import io
+
 from PIL import Image
+from pypdf import PdfReader, PdfWriter
+import qrcode
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
 
 
 def extract_text_from_pdf_stream(file_bytes):
@@ -34,25 +36,82 @@ def generate_qr_code_base64(data_url):
     return base64.b64encode(buffer.getvalue()).decode('utf-8')
 
 
+def _decode_data_url_to_png_buffer(data_url):
+    """Decode a base64 image data URL into a seeked PNG BytesIO stream for ReportLab."""
+    if not data_url or not isinstance(data_url, str):
+        return None
+    if ',' in data_url:
+        _, encoded = data_url.split(',', 1)
+    else:
+        encoded = data_url
+    raw_bytes = base64.b64decode(encoded)
+    with Image.open(io.BytesIO(raw_bytes)) as img:
+        out = io.BytesIO()
+        img.save(out, format='PNG')
+        out.seek(0)
+        return out
+
+
+def _append_source_document_pages(writer, orig_bytes):
+    """Append pages from a PDF or image source document; skip cleanly for other file formats."""
+    if not orig_bytes:
+        return
+
+    if orig_bytes.lstrip().startswith(b'%PDF-'):
+        try:
+            reader = PdfReader(io.BytesIO(orig_bytes))
+            for page in reader.pages:
+                writer.add_page(page)
+            return
+        except Exception:
+            pass
+
+    try:
+        with Image.open(io.BytesIO(orig_bytes)) as img:
+            img_buffer = io.BytesIO()
+            img.save(img_buffer, format='PNG')
+            img_buffer.seek(0)
+
+        img_pdf_buffer = io.BytesIO()
+        page_canvas = canvas.Canvas(img_pdf_buffer, pagesize=A4)
+        page_width, page_height = A4
+        margin = 36
+        page_canvas.drawImage(
+            ImageReader(img_buffer),
+            margin,
+            margin,
+            width=page_width - (margin * 2),
+            height=page_height - (margin * 2),
+            preserveAspectRatio=True,
+            anchor='c',
+            mask='auto',
+        )
+        page_canvas.showPage()
+        page_canvas.save()
+        img_pdf_buffer.seek(0)
+        img_reader = PdfReader(img_pdf_buffer)
+        for page in img_reader.pages:
+            writer.add_page(page)
+    except Exception:
+        # Non-PDF and non-image formats (e.g., DOCX/XLSX/TXT) still receive the Certificate page.
+        return
+
+
 def stamp_signature_on_pdf(doc_file, signature, verify_url=''):
     """
-    ສ້າງໄຟລ໌ PDF ພ້ອມປະທັບກາ Digital Signature Certificate & Audit Trail (ມາດຕະຖານ Enterprise)
-    ໂດຍເພີ່ມໜ້າໃບຢັ້ງຢືນຄວາມຖືກຕ້ອງ (Certificate of Authenticity) ພ້ອມ QR Code, ຮູບລາຍເຊັນ, ແລະ Hash.
+    Generate a PDF containing the source document (when PDF or image) followed by
+    an Enterprise Certificate of Digital Signature page with signature, stamp, and QR code.
     """
-    # 1. ອ່ານໄຟລ໌ຕົ້ນສະບັບ
     if hasattr(doc_file, 'seek'):
         doc_file.seek(0)
     orig_bytes = doc_file.read() if hasattr(doc_file, 'read') else doc_file
     if hasattr(doc_file, 'seek'):
         doc_file.seek(0)
 
-    reader = PdfReader(io.BytesIO(orig_bytes))
     writer = PdfWriter()
+    _append_source_document_pages(writer, orig_bytes)
 
-    for page in reader.pages:
-        writer.add_page(page)
-
-    # 2. ສ້າງ Certificate Appendix Page ດ້ວຍ ReportLab
+    # Create Certificate of Authenticity appendix page with ReportLab
     cert_buffer = io.BytesIO()
     c = canvas.Canvas(cert_buffer, pagesize=A4)
     width, height = A4
@@ -102,7 +161,7 @@ def stamp_signature_on_pdf(doc_file, signature, verify_url=''):
     c.setFillColor(colors.HexColor("#2563eb"))
     c.drawString(185, y - 70, str(signature.certificate_id))
 
-    # Signer & Integrity Audit Information
+    # Signer & Integrity Audit Information (y = 376.89..606.89 on A4)
     y = y - 110
     c.setStrokeColor(colors.HexColor("#e2e8f0"))
     c.setFillColor(colors.white)
@@ -149,16 +208,19 @@ def stamp_signature_on_pdf(doc_file, signature, verify_url=''):
     c.setFont("Helvetica", 8)
     c.drawCentredString(sig_img_box_x + 80, sig_img_box_y + 8, "Signature Preview")
 
-    # Try decode and embed signature image
     if signature.signature_image_data and signature.signature_image_data.startswith('data:image'):
         try:
-            _, encoded = signature.signature_image_data.split(',', 1)
-            sig_bytes = base64.b64decode(encoded)
-            sig_pil = Image.open(io.BytesIO(sig_bytes))
-            sig_temp = io.BytesIO()
-            sig_pil.save(sig_temp, format='PNG')
-            sig_temp.seek(0)
-            c.drawImage(reportlab.lib.utils.ImageReader(sig_temp), sig_img_box_x + 10, sig_img_box_y + 20, width=140, height=60, mask='auto', preserveAspectRatio=True)
+            sig_temp = _decode_data_url_to_png_buffer(signature.signature_image_data)
+            if sig_temp is not None:
+                c.drawImage(
+                    ImageReader(sig_temp),
+                    sig_img_box_x + 10,
+                    sig_img_box_y + 20,
+                    width=140,
+                    height=60,
+                    mask='auto',
+                    preserveAspectRatio=True,
+                )
         except Exception:
             c.drawCentredString(sig_img_box_x + 80, sig_img_box_y + 40, "[Digitally Signed]")
 
@@ -171,7 +233,7 @@ def stamp_signature_on_pdf(doc_file, signature, verify_url=''):
             qr_buf = io.BytesIO()
             qr_img.save(qr_buf, format='PNG')
             qr_buf.seek(0)
-            c.drawImage(reportlab.lib.utils.ImageReader(qr_buf), qr_x, qr_y, width=70, height=70)
+            c.drawImage(ImageReader(qr_buf), qr_x, qr_y, width=70, height=70)
             c.setFont("Helvetica", 7.5)
             c.setFillColor(colors.HexColor("#64748b"))
             c.drawString(qr_x + 76, qr_y + 45, "Scan QR code to")
@@ -180,7 +242,69 @@ def stamp_signature_on_pdf(doc_file, signature, verify_url=''):
         except Exception:
             pass
 
-    # Legal / Compliance Disclaimer Footer
+    # Dedicated OFFICIAL STAMP block placed cleanly below Signature & Audit Trail box (y=220..355)
+    stamp_image_data = getattr(signature, 'stamp_image_data', '') or ''
+    if stamp_image_data:
+        stamp_box_bottom = 220
+        stamp_box_height = 135
+        c.setStrokeColor(colors.HexColor("#cbd5e1"))
+        c.setFillColor(colors.HexColor("#f8fafc"))
+        c.roundRect(40, stamp_box_bottom, width - 80, stamp_box_height, 8, fill=1, stroke=1)
+
+        c.setFillColor(colors.HexColor("#475569"))
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(55, stamp_box_bottom + stamp_box_height - 22, "OFFICIAL STAMP")
+
+        stamp_obj = getattr(signature, 'stamp', None)
+        stamp_name = stamp_obj.name if stamp_obj else 'Official Organization Stamp'
+        if stamp_obj:
+            stamp_scope = (
+                f"Department Stamp ({stamp_obj.department.name})"
+                if stamp_obj.stamp_type == 'department' and stamp_obj.department
+                else 'Company Stamp'
+            )
+        else:
+            stamp_scope = 'Verified Organization Stamp'
+
+        c.setFont("Helvetica", 9)
+        c.setFillColor(colors.HexColor("#64748b"))
+        c.drawString(55, stamp_box_bottom + 80, "Stamp Name:")
+        c.drawString(55, stamp_box_bottom + 58, "Stamp Scope:")
+        c.drawString(55, stamp_box_bottom + 36, "Status:")
+
+        c.setFont("Helvetica-Bold", 9)
+        c.setFillColor(colors.HexColor("#0f172a"))
+        c.drawString(185, stamp_box_bottom + 80, str(stamp_name)[:42])
+        c.setFont("Helvetica", 9)
+        c.drawString(185, stamp_box_bottom + 58, str(stamp_scope)[:42])
+        c.setFillColor(colors.HexColor("#059669"))
+        c.setFont("Helvetica-Bold", 9)
+        c.drawString(185, stamp_box_bottom + 36, "Verified Official Seal")
+
+        stamp_preview_x = width - 210
+        stamp_preview_y = stamp_box_bottom + 15
+        c.setStrokeColor(colors.HexColor("#cbd5e1"))
+        c.setFillColor(colors.white)
+        c.roundRect(stamp_preview_x, stamp_preview_y, 140, 105, 4, fill=1, stroke=1)
+
+        try:
+            stamp_temp = _decode_data_url_to_png_buffer(stamp_image_data)
+            if stamp_temp is not None:
+                c.drawImage(
+                    ImageReader(stamp_temp),
+                    stamp_preview_x + 10,
+                    stamp_preview_y + 10,
+                    width=120,
+                    height=85,
+                    mask='auto',
+                    preserveAspectRatio=True,
+                )
+        except Exception:
+            c.setFillColor(colors.HexColor("#94a3b8"))
+            c.setFont("Helvetica", 8)
+            c.drawCentredString(stamp_preview_x + 70, stamp_preview_y + 50, "[Official Stamp]")
+
+    # Legal / Compliance Disclaimer Footer (y=60 and below)
     c.setStrokeColor(colors.HexColor("#e2e8f0"))
     c.line(40, 60, width - 40, 60)
     c.setFont("Helvetica", 7.5)

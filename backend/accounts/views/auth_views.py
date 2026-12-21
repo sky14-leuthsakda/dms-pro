@@ -1,9 +1,11 @@
+from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404, JsonResponse
 from django.urls import reverse
 
@@ -42,6 +44,11 @@ def user_login(request):
             # Defer full session login until TOTP verification succeeds.
             if auth_service.user_has_2fa_enabled(user):
                 request.session['pre_2fa_user_id'] = user.id
+                request.session['pre_2fa_backend'] = getattr(
+                    user,
+                    'backend',
+                    settings.AUTHENTICATION_BACKENDS[0],
+                )
                 if is_ajax:
                     return JsonResponse({'redirect_url': reverse('verify_2fa')})
                 return redirect('verify_2fa')
@@ -117,14 +124,32 @@ def user_create(request):
                 'last_name': last_name,
             })
 
-        auth_service.create_user_account(
-            username=username,
-            password=password,
-            email=email,
-            first_name=first_name,
-            last_name=last_name,
-            role=role
-        )
+        if email and selectors.check_email_exists(email):
+            return render(request, 'accounts/user_create.html', {
+                'error': 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ',
+                'username': username,
+                'email': email,
+                'first_name': first_name,
+                'last_name': last_name,
+            })
+
+        try:
+            auth_service.create_user_account(
+                username=username,
+                password=password,
+                email=email,
+                first_name=first_name,
+                last_name=last_name,
+                role=role
+            )
+        except ValidationError:
+            return render(request, 'accounts/user_create.html', {
+                'error': 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ',
+                'username': username,
+                'email': email,
+                'first_name': first_name,
+                'last_name': last_name,
+            })
         messages.success(request, f'ສ້າງຜູ້ໃຊ້ "{username}" ສຳເລັດແລ້ວ')
         return redirect('user_list')
 
@@ -168,12 +193,16 @@ def profile(request):
             last_name = request.POST.get('last_name', '').strip()
             email = request.POST.get('email', '').strip()
 
-            auth_service.update_user_profile(
-                user=request.user,
-                first_name=first_name,
-                last_name=last_name,
-                email=email
-            )
+            try:
+                auth_service.update_user_profile(
+                    user=request.user,
+                    first_name=first_name,
+                    last_name=last_name,
+                    email=email
+                )
+            except ValidationError:
+                messages.error(request, 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ')
+                return redirect('profile')
             messages.success(request, 'ອັບເດດຂໍ້ມູນໂປຣໄຟລ໌ສຳເລັດແລ້ວ')
             return redirect('profile')
 
@@ -276,7 +305,8 @@ def verify_2fa(request):
         code = request.POST.get('code', '').strip()
         if auth_service.verify_two_factor_code(two_factor, code):
             del request.session['pre_2fa_user_id']
-            login(request, user)
+            backend = request.session.pop('pre_2fa_backend', None) or settings.AUTHENTICATION_BACKENDS[0]
+            login(request, user, backend=backend)
             auth_service.log_account_action(user, 'login', request, f'{user.username} ເຂົ້າສູ່ລະບົບ (2FA)')
             messages.success(request, f'ສະບາຍດີ {user.username} — ເຂົ້າສູ່ລະບົບສຳເລັດ')
             return redirect(auth_service.get_post_login_page(user))

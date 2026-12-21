@@ -1,15 +1,34 @@
+import re
 import uuid
 from io import BytesIO
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from django.test import TestCase, Client
-from django.test import TransactionTestCase, override_settings
-from django.contrib.auth.models import User
+import pyotp
+from django.core import mail
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.contrib.auth import authenticate
+from django.contrib.auth.models import User, update_last_login
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from PIL import Image
+from rest_framework.test import APIRequestFactory, force_authenticate
+
+from api.v1.auth_views import (
+    ChangePasswordAPIView,
+    Disable2FAAPIView,
+    LoginAPIView,
+    MeAPIView,
+    MeAvatarAPIView,
+    PasswordResetConfirmAPIView,
+    PasswordResetRequestAPIView,
+    Setup2FAAPIView,
+    Verify2FAAPIView,
+)
+from documents.models import AuditLog
 
 from .models import UserProfile
 from . import selectors
@@ -275,3 +294,349 @@ class ProfileAvatarViewTests(TransactionTestCase):
                     Client().get(reverse('profile_avatar')).status_code,
                     302,
                 )
+
+
+class EmailUsernameAuthAndUniquenessTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = auth_service.create_user_account(
+            username='email_login_user',
+            password='SecretPassword123!',
+            email='LoginUser@Example.com',
+            first_name='Somsack',
+            last_name='Vong',
+            role='user',
+        )
+
+    def test_email_normalized_and_authenticate_supports_username_and_email(self):
+        self.assertEqual(self.user.email, 'loginuser@example.com')
+
+        by_username = authenticate(username='email_login_user', password='SecretPassword123!')
+        by_email_upper = authenticate(username='  LOGINUSER@EXAMPLE.COM  ', password='SecretPassword123!')
+        by_email_kwarg = authenticate(email='loginuser@example.com', password='SecretPassword123!')
+
+        self.assertEqual(by_username, self.user)
+        self.assertEqual(by_email_upper, self.user)
+        self.assertEqual(by_email_kwarg, self.user)
+
+    def test_blank_identifier_returns_none_even_when_empty_email_users_exist(self):
+        User.objects.create_user(username='no_email_1', password='SecretPassword123!', email='')
+        User.objects.create_user(username='no_email_2', password='SecretPassword123!', email='')
+
+        self.assertIsNone(authenticate(username='', password='SecretPassword123!'))
+        self.assertIsNone(authenticate(username='   ', password='SecretPassword123!'))
+        self.assertIsNone(authenticate(email='', password='SecretPassword123!'))
+
+    def test_legacy_duplicate_emails_return_none_safely_and_allow_last_login_update(self):
+        dup1 = User(username='legacy_dup_1', email='dup@example.com')
+        dup1.set_password('SecretPassword123!')
+        dup2 = User(username='legacy_dup_2', email='dup@example.com')
+        dup2.set_password('SecretPassword123!')
+        User.objects.bulk_create([dup1, dup2])
+
+        self.assertIsNone(authenticate(username='dup@example.com', password='SecretPassword123!'))
+        self.assertIsNone(selectors.get_user_by_email('dup@example.com'))
+
+        # update_last_login uses update_fields=['last_login'], which must skip email uniqueness check.
+        saved_dup1 = User.objects.get(username='legacy_dup_1')
+        update_last_login(User, saved_dup1)
+
+    def test_email_uniqueness_enforced_by_signal_service_and_web_views(self):
+        with self.assertRaises(ValidationError):
+            User.objects.create_user(
+                username='dup_signal_user',
+                password='SecretPassword123!',
+                email='LOGINUSER@example.com',
+            )
+
+        with self.assertRaises(ValidationError):
+            auth_service.create_user_account(
+                username='dup_service_user',
+                password='SecretPassword123!',
+                email='loginuser@example.com',
+            )
+
+        other = auth_service.create_user_account(
+            username='other_unique_user',
+            password='SecretPassword123!',
+            email='other@example.com',
+        )
+        with self.assertRaises(ValidationError):
+            auth_service.update_user_profile(other, 'Other', 'User', 'LOGINUSER@example.com')
+
+        # Updating same user with their own email succeeds
+        auth_service.update_user_profile(other, 'Other', 'Updated', 'OTHER@example.com')
+        other.refresh_from_db()
+        self.assertEqual(other.email, 'other@example.com')
+
+        # Web views reject duplicate email cleanly without unhandled ValidationError
+        admin = auth_service.create_user_account(
+            username='web_admin_email_check',
+            password='SecretPassword123!',
+            role='admin',
+        )
+        admin_client = Client()
+        admin_client.force_login(admin)
+        create_resp = admin_client.post(
+            reverse('user_create'),
+            {
+                'username': 'new_user_dup_email',
+                'email': 'loginuser@example.com',
+                'password': 'SecretPassword123!',
+                'role': 'user',
+            },
+        )
+        self.assertEqual(create_resp.status_code, 200)
+        self.assertContains(create_resp, 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ')
+
+    def test_lockout_parity_across_username_and_email(self):
+        for _ in range(auth_service.MAX_LOGIN_ATTEMPTS):
+            is_locked, _ = auth_service.record_failed_login('LOGINUSER@example.com')
+        self.assertTrue(is_locked)
+        self.assertTrue(auth_service.is_account_locked('email_login_user'))
+        self.assertTrue(auth_service.is_account_locked('loginuser@example.com'))
+
+        auth_service.clear_login_lockout('email_login_user')
+        self.assertFalse(auth_service.is_account_locked('loginuser@example.com'))
+
+        auth_service.lock_account('email_login_user')
+        self.assertTrue(auth_service.is_account_locked('LOGINUSER@example.com'))
+
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+        SITE_URL='https://dms.example.com',
+    )
+    def test_password_change_and_reset_flow_with_mail_outbox(self):
+        auth_service.change_user_password(self.user, 'NewStrongPass456!')
+        self.assertTrue(self.user.check_password('NewStrongPass456!'))
+        self.assertTrue(AuditLog.objects.filter(user=self.user, action='edit').exists())
+
+        auth_service.lock_account(self.user.username)
+        self.assertTrue(auth_service.is_account_locked(self.user.email))
+
+        sent = auth_service.request_password_reset('LOGINUSER@example.com')
+        self.assertTrue(sent)
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        self.assertIn('https://dms.example.com/reset-password?uid=', body)
+
+        uid_match = re.search(r'UID:\s*(\S+)', body)
+        token_match = re.search(r'Token:\s*(\S+)', body)
+        self.assertIsNotNone(uid_match)
+        self.assertIsNotNone(token_match)
+
+        uid = uid_match.group(1)
+        token = token_match.group(1)
+
+        auth_service.confirm_password_reset(uid, token, 'ResetStrongPass789!')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('ResetStrongPass789!'))
+        self.assertFalse(auth_service.is_account_locked(self.user.username))
+
+        # Reusing consumed reset token fails
+        with self.assertRaises(ValidationError):
+            auth_service.confirm_password_reset(uid, token, 'AnotherStrongPass999!')
+
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+        EMAIL_HOST_USER='',
+    )
+    def test_password_reset_smtp_noop_when_unconfigured_and_catches_errors(self):
+        self.assertFalse(auth_service.request_password_reset('loginuser@example.com'))
+
+        with override_settings(EMAIL_HOST_USER='sender@gmail.com'):
+            with patch('accounts.services.auth_service.send_mail', side_effect=OSError('SMTP down')):
+                with self.assertLogs('accounts.services.auth_service', level='ERROR'):
+                    self.assertFalse(auth_service.request_password_reset('loginuser@example.com'))
+
+
+class AuthV1SelfServiceViewsUnitTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.factory = APIRequestFactory()
+        self.user = auth_service.create_user_account(
+            username='v1_self_user',
+            password='SecretPassword123!',
+            email='v1self@example.com',
+            first_name='Initial',
+            last_name='User',
+            role='user',
+        )
+        self.other = auth_service.create_user_account(
+            username='v1_other_user',
+            password='SecretPassword123!',
+            email='v1other@example.com',
+            role='user',
+        )
+
+    def test_email_login_and_single_use_2fa_temptoken(self):
+        two_factor = auth_service.setup_user_two_factor(self.user)
+        auth_service.enable_user_two_factor(two_factor)
+
+        login_view = LoginAPIView.as_view()
+        verify_view = Verify2FAAPIView.as_view()
+
+        req1 = self.factory.post(
+            '/api/v1/auth/login/',
+            {'email': 'v1self@example.com', 'password': 'SecretPassword123!'},
+            format='json',
+        )
+        resp1 = login_view(req1)
+        self.assertEqual(resp1.status_code, 200)
+        self.assertTrue(resp1.data['require2fa'])
+        temp_token = resp1.data['tempToken']
+
+        # Wrong TOTP code preserves jti for retry
+        bad_req = self.factory.post(
+            '/api/v1/auth/2fa/verify/',
+            {'tempToken': temp_token, 'code': '000000'},
+            format='json',
+        )
+        self.assertEqual(verify_view(bad_req).status_code, 400)
+
+        # Valid TOTP succeeds once
+        valid_code = pyotp.TOTP(two_factor.secret_key).now()
+        ok_req = self.factory.post(
+            '/api/v1/auth/2fa/verify/',
+            {'tempToken': temp_token, 'code': valid_code},
+            format='json',
+        )
+        ok_resp = verify_view(ok_req)
+        self.assertEqual(ok_resp.status_code, 200)
+        self.assertIn('accessToken', ok_resp.data['tokens'])
+
+        # Replay of consumed tempToken fails with 401 temp_token_used
+        replay_req = self.factory.post(
+            '/api/v1/auth/2fa/verify/',
+            {'tempToken': temp_token, 'code': valid_code},
+            format='json',
+        )
+        replay_resp = verify_view(replay_req)
+        self.assertEqual(replay_resp.status_code, 401)
+        self.assertEqual(replay_resp.data['error']['code'], 'temp_token_used')
+
+    def test_me_patch_avatar_password_and_2fa_self_service(self):
+        me_view = MeAPIView.as_view()
+        avatar_view = MeAvatarAPIView.as_view()
+        change_pw_view = ChangePasswordAPIView.as_view()
+        setup_2fa_view = Setup2FAAPIView.as_view()
+        disable_2fa_view = Disable2FAAPIView.as_view()
+
+        # PATCH /me/ rejects duplicate email with 400
+        dup_req = self.factory.patch('/api/v1/auth/me/', {'email': 'v1other@example.com'}, format='json')
+        force_authenticate(dup_req, user=self.user)
+        self.assertEqual(me_view(dup_req).status_code, 400)
+
+        # PATCH /me/ updates profile and ignores role escalation
+        patch_req = self.factory.patch(
+            '/api/v1/auth/me/',
+            {'firstName': 'Updated', 'lastName': 'Name', 'email': 'UPDATED@example.com', 'role': 'admin'},
+            format='json',
+        )
+        force_authenticate(patch_req, user=self.user)
+        patch_resp = me_view(patch_req)
+        self.assertEqual(patch_resp.status_code, 200)
+        self.assertEqual(patch_resp.data['firstName'], 'Updated')
+        self.assertEqual(patch_resp.data['email'], 'updated@example.com')
+        self.assertEqual(patch_resp.data['role'], 'user')
+
+        # Avatar upload rejects non-image and accepts PNG
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                bad_avatar = SimpleUploadedFile('fake.png', b'not-an-image', content_type='image/png')
+                bad_req = self.factory.post('/api/v1/auth/me/avatar/', {'avatar': bad_avatar}, format='multipart')
+                force_authenticate(bad_req, user=self.user)
+                self.assertEqual(avatar_view(bad_req).status_code, 400)
+
+                buf = BytesIO()
+                Image.new('RGB', (12, 12), color='red').save(buf, format='PNG')
+                good_avatar = SimpleUploadedFile('avatar.png', buf.getvalue(), content_type='image/png')
+                good_req = self.factory.post('/api/v1/auth/me/avatar/', {'avatar': good_avatar}, format='multipart')
+                force_authenticate(good_req, user=self.user)
+                good_resp = avatar_view(good_req)
+                self.assertEqual(good_resp.status_code, 200)
+                self.assertIsNotNone(good_resp.data['avatarUrl'])
+
+                get_avatar_req = self.factory.get('/api/v1/auth/me/avatar/')
+                force_authenticate(get_avatar_req, user=self.user)
+                get_avatar_resp = avatar_view(get_avatar_req)
+                try:
+                    self.assertEqual(get_avatar_resp.status_code, 200)
+                    self.assertEqual(get_avatar_resp['Cache-Control'], 'private, no-store')
+                finally:
+                    # Close only the file handle; response.close() emits request_finished,
+                    # which triggers close_old_connections() inside TestCase's atomic block.
+                    if getattr(get_avatar_resp, 'file_to_stream', None) is not None:
+                        get_avatar_resp.file_to_stream.close()
+
+        # Change password checks confirmPassword mismatch when provided
+        mismatch_req = self.factory.post(
+            '/api/v1/auth/change-password/',
+            {'currentPassword': 'SecretPassword123!', 'newPassword': 'NewPassword456!', 'confirmPassword': 'Other'},
+            format='json',
+        )
+        force_authenticate(mismatch_req, user=self.user)
+        self.assertEqual(change_pw_view(mismatch_req).status_code, 400)
+
+        ok_pw_req = self.factory.post(
+            '/api/v1/auth/change-password/',
+            {'currentPassword': 'SecretPassword123!', 'newPassword': 'NewPassword456!'},
+            format='json',
+        )
+        force_authenticate(ok_pw_req, user=self.user)
+        self.assertEqual(change_pw_view(ok_pw_req).status_code, 200)
+
+        # Setup & disable 2FA
+        setup_get_req = self.factory.get('/api/v1/auth/2fa/setup/')
+        force_authenticate(setup_get_req, user=self.user)
+        setup_get_resp = setup_2fa_view(setup_get_req)
+        self.assertEqual(setup_get_resp.status_code, 200)
+        self.assertFalse(setup_get_resp.data['isEnabled'])
+        secret = setup_get_resp.data['secretKey']
+
+        code = pyotp.TOTP(secret).now()
+        setup_post_req = self.factory.post('/api/v1/auth/2fa/setup/', {'code': code}, format='json')
+        force_authenticate(setup_post_req, user=self.user)
+        self.assertEqual(setup_2fa_view(setup_post_req).status_code, 200)
+        self.assertTrue(auth_service.user_has_2fa_enabled(self.user))
+
+        disable_req = self.factory.post(
+            '/api/v1/auth/2fa/disable/',
+            {'password': 'NewPassword456!', 'code': pyotp.TOTP(secret).now()},
+            format='json',
+        )
+        force_authenticate(disable_req, user=self.user)
+        self.assertEqual(disable_2fa_view(disable_req).status_code, 200)
+        self.assertFalse(auth_service.user_has_2fa_enabled(self.user))
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_password_reset_api_views_and_confirm_password_validation(self):
+        reset_req_view = PasswordResetRequestAPIView.as_view()
+        reset_confirm_view = PasswordResetConfirmAPIView.as_view()
+
+        req = self.factory.post('/api/v1/auth/password-reset/', {'email': 'v1self@example.com'}, format='json')
+        resp = reset_req_view(req)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+
+        body = mail.outbox[0].body
+        uid = re.search(r'UID:\s*(\S+)', body).group(1)
+        token = re.search(r'Token:\s*(\S+)', body).group(1)
+
+        # Mismatched optional confirmPassword returns 400
+        bad_confirm = self.factory.post(
+            '/api/v1/auth/password-reset/confirm/',
+            {'uid': uid, 'token': token, 'newPassword': 'ResetApiPass789!', 'confirmPassword': 'Wrong'},
+            format='json',
+        )
+        self.assertEqual(reset_confirm_view(bad_confirm).status_code, 400)
+
+        # Valid confirm without confirmPassword succeeds
+        ok_confirm = self.factory.post(
+            '/api/v1/auth/password-reset/confirm/',
+            {'uid': uid, 'token': token, 'newPassword': 'ResetApiPass789!'},
+            format='json',
+        )
+        self.assertEqual(reset_confirm_view(ok_confirm).status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('ResetApiPass789!'))

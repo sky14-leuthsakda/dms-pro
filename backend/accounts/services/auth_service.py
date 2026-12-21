@@ -1,27 +1,62 @@
-import io
 import base64
+import io
+import logging
 import pyotp
 import qrcode
-from django.core.cache import cache
+from django.conf import settings
 from django.contrib.auth import authenticate
-from django.contrib.auth.models import User, Group
+from django.contrib.auth.models import Group, User
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+
+from .. import selectors
 from ..models import UserProfile, UserTwoFactor
 from services.audit_service import log_enterprise_action  # pyrefly: ignore [missing-import]
+
+logger = logging.getLogger(__name__)
 
 MAX_LOGIN_ATTEMPTS = 5
 LOCKOUT_DURATION = 15 * 60  # 15 minutes
 
 
-def is_account_locked(username):
-    """Return True if the username is currently under a login lockout."""
-    lockout_key = f'login_lockout_{username}'
-    return bool(cache.get(lockout_key))
+def _normalize_lockout_key(identifier):
+    """Resolve username or email to a canonical lowercased lockout cache key."""
+    cleaned = (identifier or '').strip()
+    if not cleaned:
+        return ''
+    user = selectors.get_user_by_username_or_email(cleaned)
+    canonical = user.username if user else cleaned
+    return canonical.strip().lower()
 
 
-def record_failed_attempt(username):
+def is_account_locked(identifier):
+    """Return True if the username or email is currently under a login lockout."""
+    key = _normalize_lockout_key(identifier)
+    if not key:
+        return False
+    return bool(cache.get(f'login_lockout_{key}'))
+
+
+def lock_account(identifier):
+    """Immediately place an account under login lockout using its canonical key."""
+    key = _normalize_lockout_key(identifier)
+    if not key:
+        return
+    cache.set(f'login_lockout_{key}', True, LOCKOUT_DURATION)
+
+
+def record_failed_attempt(identifier):
     """Increment failed login attempts and lock the account when the limit is reached."""
-    lockout_key = f'login_lockout_{username}'
-    attempts_key = f'login_attempts_{username}'
+    key = _normalize_lockout_key(identifier)
+    if not key:
+        return False, MAX_LOGIN_ATTEMPTS
+    lockout_key = f'login_lockout_{key}'
+    attempts_key = f'login_attempts_{key}'
     attempts = cache.get(attempts_key, 0) + 1
     cache.set(attempts_key, attempts, LOCKOUT_DURATION)
 
@@ -33,10 +68,26 @@ def record_failed_attempt(username):
     return False, remaining
 
 
-def reset_login_attempts(username):
+def record_failed_login(identifier):
+    """Alias for record_failed_attempt supporting canonical username/email keys."""
+    return record_failed_attempt(identifier)
+
+
+def reset_login_attempts(identifier):
     """Clear the failed login attempt counter after a successful login."""
-    attempts_key = f'login_attempts_{username}'
-    cache.delete(attempts_key)
+    key = _normalize_lockout_key(identifier)
+    if not key:
+        return
+    cache.delete(f'login_attempts_{key}')
+
+
+def clear_login_lockout(identifier):
+    """Clear both failed login attempt counters and active lockout flags."""
+    key = _normalize_lockout_key(identifier)
+    if not key:
+        return
+    cache.delete(f'login_attempts_{key}')
+    cache.delete(f'login_lockout_{key}')
 
 
 def authenticate_user(request, username, password):
@@ -102,11 +153,15 @@ def get_post_login_page(user):
 
 def create_user_account(username, password, email='', first_name='', last_name='', role='user', department=None):
     """Create a user account with hashed password, role group, and optional department."""
+    normalized_email = (email or '').strip().lower()
+    if normalized_email and selectors.check_email_exists(normalized_email):
+        raise ValidationError({'email': 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ'})
+
     is_staff = (role == 'admin')
     user = User.objects.create_user(
         username=username,
         password=password,
-        email=email,
+        email=normalized_email,
         first_name=first_name,
         last_name=last_name,
         is_staff=is_staff
@@ -136,11 +191,94 @@ def delete_user_account(user):
 
 
 def update_user_profile(user, first_name, last_name, email):
-    """Update the user's first name, last name, and email address."""
+    """Update the user's first name, last name, and unique normalized email address."""
+    normalized_email = (email or '').strip().lower()
+    if normalized_email and selectors.check_email_exists(normalized_email, exclude_user_id=user.pk):
+        raise ValidationError({'email': 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ'})
+
     user.first_name = first_name
     user.last_name = last_name
-    user.email = email
+    user.email = normalized_email
     user.save()
+    return user
+
+
+def change_user_password(user, new_password, request=None):
+    """Update a user's password after validation, clear lockouts, and log an audit entry."""
+    validate_password(new_password, user=user)
+    user.set_password(new_password)
+    user.save(update_fields=['password'])
+    clear_login_lockout(user.username)
+    log_account_action(user, 'edit', request, f'{user.username} ປ່ຽນລະຫັດຜ່ານ')
+    return user
+
+
+def send_password_reset_email(user):
+    """Synchronously send a password reset email, safely skipping unconfigured SMTP."""
+    if not user or not user.email:
+        return False
+
+    if (
+        getattr(settings, 'EMAIL_BACKEND', '') == 'django.core.mail.backends.smtp.EmailBackend'
+        and not getattr(settings, 'EMAIL_HOST_USER', None)
+    ):
+        logger.info('Skipping password reset email for %s: EMAIL_HOST_USER is not configured.', user.username)
+        return False
+
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    site_url = getattr(settings, 'SITE_URL', 'http://localhost:8000').rstrip('/')
+    reset_url = f'{site_url}/reset-password?uid={uid}&token={token}'
+
+    subject = '[DMS Pro] ຄຳຂໍຣີເຊັດລະຫັດຜ່ານ (Password Reset)'
+    message = (
+        f'ສະບາຍດີ {user.get_full_name().strip() or user.username},\n\n'
+        f'ພວກເຮົາໄດ້ຮັບຄຳຂໍຣີເຊັດລະຫັດຜ່ານສຳລັບບັນຊີ DMS Pro ຂອງທ່ານ.\n'
+        f'ກະລຸນາໃຊ້ຂໍ້ມູນດ້ານລຸ່ມນີ້ເພື່ອຕັ້ງລະຫັດຜ່ານໃໝ່:\n\n'
+        f'UID: {uid}\n'
+        f'Token: {token}\n'
+        f'Reset Link: {reset_url}\n\n'
+        f'ຖ້າທ່ານບໍ່ໄດ້ຮ້ອງຂໍການຣີເຊັດນີ້ ກະລຸນາລະເວັ້ນອີເມວນີ້.'
+    )
+
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@dms-pro.local'),
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+        return True
+    except Exception:
+        logger.exception('Failed to send password reset email to %s.', user.email)
+        return False
+
+
+def request_password_reset(email):
+    """Find an active user by email and trigger synchronous password reset delivery."""
+    user = selectors.get_user_by_email(email)
+    if user and user.is_active:
+        return send_password_reset_email(user)
+    return False
+
+
+def confirm_password_reset(uid, token, new_password, request=None):
+    """Verify uid/token, validate and save the new password, and clear any login lockout."""
+    try:
+        user_id = int(force_str(urlsafe_base64_decode(uid)))
+        user = selectors.get_user_by_id(user_id)
+    except (TypeError, ValueError, OverflowError):
+        user = None
+
+    if user is None or not user.is_active or not default_token_generator.check_token(user, token):
+        raise ValidationError({'token': 'ລິ້ງ ຫຼື Token ຣີເຊັດລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ ຫຼື ໝົດອາຍຸແລ້ວ'})
+
+    validate_password(new_password, user=user)
+    user.set_password(new_password)
+    user.save(update_fields=['password'])
+    clear_login_lockout(user.username)
+    log_account_action(user, 'edit', request, f'{user.username} ຣີເຊັດລະຫັດຜ່ານ')
     return user
 
 

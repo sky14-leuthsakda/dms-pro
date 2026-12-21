@@ -9,6 +9,7 @@ from django.http import HttpResponse, Http404
 
 from .. import policies, selectors
 from ..services import share_service
+from ..validators import sanitize_download_filename
 
 
 @login_required(login_url='/login/')
@@ -62,10 +63,11 @@ def shared_file_serve(request, token):
     file_content = share_service.read_shared_file_content(share, is_download=is_download)
     content_type, _ = mimetypes.guess_type(document.filename())
     response = HttpResponse(file_content, content_type=content_type or 'application/octet-stream')
+    safe_filename = sanitize_download_filename(document.filename())
 
     if is_download:
-        response['Content-Disposition'] = f'attachment; filename="{document.filename()}"'
+        response['Content-Disposition'] = f'attachment; filename="{safe_filename}"'
     else:
-        response['Content-Disposition'] = f'inline; filename="{document.filename()}"'
+        response['Content-Disposition'] = f'inline; filename="{safe_filename}"'
 
     return response

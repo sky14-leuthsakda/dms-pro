@@ -12,6 +12,39 @@ def get_user_by_username(username):
     return User.objects.filter(username=username).first()
 
 
+def get_user_by_email(email):
+    """Fetch a unique user record by case-insensitive email, or return None."""
+    cleaned = (email or '').strip()
+    if not cleaned:
+        return None
+    try:
+        return User.objects.get(email__iexact=cleaned)
+    except (User.DoesNotExist, User.MultipleObjectsReturned):
+        return None
+
+
+def get_user_by_username_or_email(identifier):
+    """Fetch a user by exact username first, falling back to unique email."""
+    cleaned = (identifier or '').strip()
+    if not cleaned:
+        return None
+    user = User.objects.filter(username=cleaned).first()
+    if user is not None:
+        return user
+    return get_user_by_email(cleaned)
+
+
+def check_email_exists(email, exclude_user_id=None):
+    """Return True if a non-empty email already belongs to another user."""
+    cleaned = (email or '').strip()
+    if not cleaned:
+        return False
+    queryset = User.objects.filter(email__iexact=cleaned)
+    if exclude_user_id is not None:
+        queryset = queryset.exclude(pk=exclude_user_id)
+    return queryset.exists()
+
+
 def get_all_users():
     """Return all users ordered by most recently joined."""
     return User.objects.all().order_by('-date_joined')

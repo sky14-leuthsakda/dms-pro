@@ -12,6 +12,7 @@ from ..models import Document, Category, Tag
 from ..forms import DocumentForm, DocumentCommentForm, DocumentShareForm
 from .. import policies, selectors
 from ..services import document_service
+from ..validators import sanitize_download_filename
 
 
 @login_required(login_url='/login/')
@@ -206,7 +207,7 @@ def trash_list(request):
 @login_required(login_url='/login/')
 def document_restore(request, pk):
     """ກູ້ຄືນເອກະສານຈາກຖັງຂີ້ເຫຍື້ອ"""
-    document = selectors.get_document_by_id(pk, include_deleted=True)
+    document = selectors.get_document_by_id(pk, include_deleted=True, user=request.user)
     if not document or not document.is_deleted:
         raise Http404("Document not found in trash")
 
@@ -284,7 +285,8 @@ def bulk_document_actions(request):
         zip_bytes = document_service.bulk_download_zip_archive(documents, request.user, request)
         response = HttpResponse(zip_bytes, content_type='application/zip')
         timestamp = timezone.now().strftime('%Y%m%d_%H%M%S')
-        response['Content-Disposition'] = f'attachment; filename="DMS_Export_{timestamp}.zip"'
+        safe_zip_name = sanitize_download_filename(f'DMS_Export_{timestamp}.zip', default='DMS_Export.zip')
+        response['Content-Disposition'] = f'attachment; filename="{safe_zip_name}"'
         return response
 
     elif action == 'trash':
@@ -329,10 +331,11 @@ def document_serve(request, pk):
 
     content_type, _ = mimetypes.guess_type(document.filename())
     response = HttpResponse(file_content, content_type=content_type or 'application/octet-stream')
+    safe_filename = sanitize_download_filename(document.filename())
 
     if is_download:
-        response['Content-Disposition'] = f'attachment; filename="{document.filename()}"'
+        response['Content-Disposition'] = f'attachment; filename="{safe_filename}"'
     else:
-        response['Content-Disposition'] = f'inline; filename="{document.filename()}"'
+        response['Content-Disposition'] = f'inline; filename="{safe_filename}"'
 
     return response
