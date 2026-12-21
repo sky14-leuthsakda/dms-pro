@@ -15,6 +15,44 @@ const CATEGORIES = [
   { id: 'report', name: 'ບົດລາຍງານ' },
 ];
 
+const MOCK_DOCUMENTS: DocumentItem[] = [
+  {
+    id: 1,
+    title: 'ບົດບັນທຶກກອງປະຊຸມປະຈຳເດືອນ 12/2025',
+    documentNumber: 'DOC-2025-001',
+    fileSize: '1.2 MB',
+    fileExtension: 'pdf',
+    status: 'published',
+    createdAt: '2025-12-01',
+    updatedAt: '2025-12-01',
+    author: { id: 1, username: 'admin', fullName: 'ຜູ້ດູແລລະບົບ' },
+    category: { id: 1, name: 'ບົດບັນທຶກ', slug: 'minutes' },
+  },
+  {
+    id: 2,
+    title: 'ສັນຍາວ່າຈ້າງບໍລິການໄອທີ 2025',
+    documentNumber: 'DOC-2025-002',
+    fileSize: '850 KB',
+    fileExtension: 'pdf',
+    status: 'published',
+    createdAt: '2025-12-02',
+    updatedAt: '2025-12-02',
+    author: { id: 2, username: 'somchai', fullName: 'ສົມຊາຍ ພອນສະຫວັນ' },
+    category: { id: 2, name: 'ສັນຍາ', slug: 'contract' },
+    requiresSignature: true,
+  },
+];
+
+async function fetchDocumentsOrFallback(query = ''): Promise<DocumentItem[]> {
+  try {
+    const res = await documentsApi.getDocuments({ search: query });
+    return res.results || [];
+  } catch {
+    // Mock data ສຳລັບ preview ເມື່ອຍັງບໍ່ທັນເປີດ backend
+    return MOCK_DOCUMENTS;
+  }
+}
+
 export const DocumentListScreen = () => {
   const navigation = useNavigation<any>();
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -24,46 +62,22 @@ export const DocumentListScreen = () => {
   const [selectedCategory, setSelectedCategory] = useState('all');
 
   const loadDocuments = async (query = '') => {
-    try {
-      const res = await documentsApi.getDocuments({ search: query });
-      setDocuments(res.results || []);
-    } catch {
-      // Mock data ສຳລັບ preview ເມື່ອຍັງບໍ່ທັນເປີດ backend
-      setDocuments([
-        {
-          id: 1,
-          title: 'ບົດບັນທຶກກອງປະຊຸມປະຈຳເດືອນ 12/2025',
-          documentNumber: 'DOC-2025-001',
-          fileSize: '1.2 MB',
-          fileExtension: 'pdf',
-          status: 'published',
-          createdAt: '2025-12-01',
-          updatedAt: '2025-12-01',
-          author: { id: 1, username: 'admin', fullName: 'ຜູ້ດູແລລະບົບ' },
-          category: { id: 1, name: 'ບົດບັນທຶກ', slug: 'minutes' },
-        },
-        {
-          id: 2,
-          title: 'ສັນຍາວ່າຈ້າງບໍລິການໄອທີ 2025',
-          documentNumber: 'DOC-2025-002',
-          fileSize: '850 KB',
-          fileExtension: 'pdf',
-          status: 'published',
-          createdAt: '2025-12-02',
-          updatedAt: '2025-12-02',
-          author: { id: 2, username: 'somchai', fullName: 'ສົມຊາຍ ພອນສະຫວັນ' },
-          category: { id: 2, name: 'ສັນຍາ', slug: 'contract' },
-          requiresSignature: true,
-        },
-      ]);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+    const items = await fetchDocumentsOrFallback(query);
+    setDocuments(items);
+    setLoading(false);
+    setRefreshing(false);
   };
 
   useEffect(() => {
-    loadDocuments();
+    let active = true;
+    fetchDocumentsOrFallback('').then((items) => {
+      if (!active) return;
+      setDocuments(items);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const onRefresh = () => {

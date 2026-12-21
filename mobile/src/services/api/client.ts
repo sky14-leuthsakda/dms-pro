@@ -1,8 +1,8 @@
-import axios from 'axios';
+import { create } from 'axios';
 import { API_BASE_URL } from '../../config/api';
 import { storage } from '../storage';
 
-export const apiClient = axios.create({
+export const apiClient = create({
   baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {

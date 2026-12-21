@@ -1,3 +1,5 @@
+from typing import Any, Optional
+
 from rest_framework import serializers
 
 from documents import policies
@@ -29,7 +31,7 @@ class DocumentAuthorSerializer(serializers.Serializer):
     username = serializers.CharField(read_only=True)
     fullName = serializers.SerializerMethodField()
 
-    def get_fullName(self, obj):
+    def get_fullName(self, obj) -> str:
         return obj.get_full_name().strip() or obj.username
 
 
@@ -42,7 +44,7 @@ class CategorySerializer(serializers.ModelSerializer):
         model = Category
         fields = ['id', 'name', 'description', 'icon', 'color', 'docCount']
 
-    def get_docCount(self, obj):
+    def get_docCount(self, obj) -> int:
         counts_map = self.context.get('category_counts')
         if counts_map is not None:
             return counts_map.get(obj.pk, 0)
@@ -58,7 +60,7 @@ class TagSerializer(serializers.ModelSerializer):
         model = Tag
         fields = ['id', 'name', 'color', 'docCount']
 
-    def get_docCount(self, obj):
+    def get_docCount(self, obj) -> int:
         counts_map = self.context.get('tag_counts')
         if counts_map is not None:
             return counts_map.get(obj.pk, 0)
@@ -78,10 +80,10 @@ class DocumentVersionSerializer(serializers.ModelSerializer):
         model = DocumentVersion
         fields = ['id', 'versionNumber', 'fileName', 'fileSize', 'note', 'editedBy', 'createdAt']
 
-    def get_fileName(self, obj):
+    def get_fileName(self, obj) -> str:
         return obj.filename()
 
-    def get_fileSize(self, obj):
+    def get_fileSize(self, obj) -> str:
         return obj.human_file_size()
 
 
@@ -144,24 +146,24 @@ class DocumentSummarySerializer(serializers.ModelSerializer):
             'updatedAt',
         ]
 
-    def get_fileName(self, obj):
+    def get_fileName(self, obj) -> str:
         return obj.filename()
 
-    def get_fileSize(self, obj):
+    def get_fileSize(self, obj) -> str:
         return obj.human_file_size()
 
-    def get_fileExtension(self, obj):
+    def get_fileExtension(self, obj) -> str:
         return obj.file_extension()
 
-    def get_isPreviewable(self, obj):
+    def get_isPreviewable(self, obj) -> bool:
         return obj.is_previewable()
 
-    def get_department(self, obj):
+    def get_department(self, obj) -> Optional[dict[str, Any]]:
         if obj.department:
             return {'id': obj.department_id, 'name': obj.department.name, 'code': obj.department.code}
         return None
 
-    def get_isFavorite(self, obj):
+    def get_isFavorite(self, obj) -> bool:
         fav_ids = self.context.get('favorite_ids')
         if fav_ids is not None:
             return obj.pk in fav_ids
@@ -170,7 +172,7 @@ class DocumentSummarySerializer(serializers.ModelSerializer):
             return obj.favorited_by.filter(user=request.user).exists()
         return False
 
-    def get_requiresSignature(self, obj):
+    def get_requiresSignature(self, obj) -> bool:
         pending_ids = self.context.get('pending_signature_doc_ids')
         if pending_ids is not None:
             return obj.pk in pending_ids
@@ -198,15 +200,15 @@ class DocumentDetailSerializer(DocumentSummarySerializer):
             'canShare',
         ]
 
-    def get_canEdit(self, obj):
+    def get_canEdit(self, obj) -> bool:
         request = self.context.get('request')
         return bool(request and policies.can_edit_document(request.user, obj))
 
-    def get_canDelete(self, obj):
+    def get_canDelete(self, obj) -> bool:
         request = self.context.get('request')
         return bool(request and policies.can_edit_document(request.user, obj))
 
-    def get_canShare(self, obj):
+    def get_canShare(self, obj) -> bool:
         request = self.context.get('request')
         return bool(request and policies.can_share_document(request.user, obj))
 
@@ -250,16 +252,16 @@ class DocumentTemplateSerializer(serializers.ModelSerializer):
             'updatedAt',
         ]
 
-    def get_fileName(self, obj):
+    def get_fileName(self, obj) -> str:
         return obj.filename()
 
-    def get_fileExtension(self, obj):
+    def get_fileExtension(self, obj) -> str:
         return obj.file_extension()
 
-    def get_fileSize(self, obj):
+    def get_fileSize(self, obj) -> str:
         return _format_bytes(obj.file_size)
 
-    def get_department(self, obj):
+    def get_department(self, obj) -> Optional[dict[str, Any]]:
         if obj.department:
             return {'id': obj.department_id, 'name': obj.department.name, 'code': obj.department.code}
         return None

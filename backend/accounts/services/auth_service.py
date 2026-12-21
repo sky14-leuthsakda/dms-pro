@@ -181,6 +181,118 @@ def create_user_account(username, password, email='', first_name='', last_name='
     return user
 
 
+VALID_ADMIN_ASSIGNABLE_ROLES = ('user', 'editor', 'manager', 'ceo', 'admin')
+ROLE_GROUP_MAP = {'editor': 'Editor', 'manager': 'Manager', 'ceo': 'CEO'}
+
+
+def create_user_by_admin(
+    username,
+    password,
+    email='',
+    first_name='',
+    last_name='',
+    role='user',
+    department=None,
+    actor=None,
+    request=None,
+):
+    """Create a user account from Web Admin Console with password policy and department validation."""
+    cleaned_username = (username or '').strip()
+    if not cleaned_username:
+        raise ValidationError({'username': 'ກະລຸນາປ້ອນຊື່ບັນຊີຜູ້ໃຊ້'})
+    if selectors.check_username_exists(cleaned_username):
+        raise ValidationError({'username': 'ຊື່ຜູ້ໃຊ້ນີ້ມີຢູ່ໃນລະບົບແລ້ວ'})
+
+    normalized_email = (email or '').strip().lower()
+    if normalized_email and selectors.check_email_exists(normalized_email):
+        raise ValidationError({'email': 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ'})
+
+    cleaned_role = role if role in VALID_ADMIN_ASSIGNABLE_ROLES else 'user'
+    candidate_user = User(
+        username=cleaned_username,
+        email=normalized_email,
+        first_name=(first_name or '').strip(),
+        last_name=(last_name or '').strip(),
+    )
+    validate_password(password, user=candidate_user)
+
+    user = create_user_account(
+        username=cleaned_username,
+        password=password,
+        email=normalized_email,
+        first_name=(first_name or '').strip(),
+        last_name=(last_name or '').strip(),
+        role=cleaned_role,
+        department=department,
+    )
+    log_account_action(
+        actor or user,
+        'edit',
+        request,
+        f'ສ້າງບັນຊີຜູ້ໃຊ້ {user.username} (Role: {cleaned_role})',
+    )
+    return user
+
+
+def update_user_by_admin(
+    target_user,
+    first_name='',
+    last_name='',
+    email='',
+    role='user',
+    department=None,
+    is_active=True,
+    new_password='',
+    reset_2fa=False,
+    actor=None,
+    request=None,
+):
+    """Update an existing non-superuser account's profile, role, department, status, or password."""
+    if target_user.is_superuser:
+        raise ValidationError({'non_field_errors': 'ບໍ່ສາມາດແກ້ໄຂບັນຊີ Superuser ຜ່ານໜ້ານີ້ໄດ້'})
+
+    normalized_email = (email or '').strip().lower()
+    if normalized_email and selectors.check_email_exists(normalized_email, exclude_user_id=target_user.pk):
+        raise ValidationError({'email': 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ'})
+
+    cleaned_role = role if role in VALID_ADMIN_ASSIGNABLE_ROLES else 'user'
+    if new_password:
+        validate_password(new_password, user=target_user)
+        target_user.set_password(new_password)
+
+    target_user.first_name = (first_name or '').strip()
+    target_user.last_name = (last_name or '').strip()
+    target_user.email = normalized_email
+    target_user.is_active = bool(is_active)
+    target_user.is_staff = cleaned_role == 'admin'
+    target_user.save()
+
+    role_groups = list(Group.objects.filter(name__in=ROLE_GROUP_MAP.values()))
+    if role_groups:
+        target_user.groups.remove(*role_groups)
+
+    target_group_name = ROLE_GROUP_MAP.get(cleaned_role)
+    if target_group_name:
+        group, _ = Group.objects.get_or_create(name=target_group_name)
+        target_user.groups.add(group)
+
+    UserProfile.objects.update_or_create(
+        user=target_user,
+        defaults={'department': department},
+    )
+
+    if reset_2fa:
+        disable_user_two_factor(target_user)
+
+    log_account_action(
+        actor or target_user,
+        'edit',
+        request,
+        f'ອັບເດດຂໍ້ມູນຜູ້ໃຊ້ {target_user.username} (Role: {cleaned_role})',
+    )
+    return target_user
+
+
 def delete_user_account(user):
     """Delete a non-superuser account and return (success, username_or_error)."""
     if user.is_superuser:

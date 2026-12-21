@@ -55,10 +55,18 @@ from .v1.signature_views import (
     SignerDirectoryAPIView,
     SignSignatureRequestAPIView,
 )
-from .v1.views import HealthCheckView
+from .v1.views import (
+    DebugOnlySpectacularAPIView,
+    DebugOnlySpectacularRedocView,
+    DebugOnlySpectacularSwaggerView,
+    HealthCheckView,
+)
 
 urlpatterns = [
     path('health/', HealthCheckView.as_view(), name='api_v1_health'),
+    path('schema/', DebugOnlySpectacularAPIView.as_view(), name='api_v1_schema'),
+    path('docs/', DebugOnlySpectacularSwaggerView.as_view(url_name='api_v1_schema'), name='api_v1_docs'),
+    path('redoc/', DebugOnlySpectacularRedocView.as_view(url_name='api_v1_schema'), name='api_v1_redoc'),
 
     # Authentication, 2FA & Self-Service Account
     path('auth/login/', LoginAPIView.as_view(), name='api_v1_auth_login'),

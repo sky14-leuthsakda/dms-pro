@@ -10,6 +10,9 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from cryptography.fernet import Fernet
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User, update_last_login
 from django.test import Client, TestCase, TransactionTestCase, override_settings
@@ -30,7 +33,7 @@ from api.v1.auth_views import (
 )
 from documents.models import AuditLog
 
-from .models import UserProfile
+from .models import Department, UserProfile
 from . import selectors
 from .services import auth_service
 
@@ -640,3 +643,131 @@ class AuthV1SelfServiceViewsUnitTests(TestCase):
         self.assertEqual(reset_confirm_view(ok_confirm).status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('ResetApiPass789!'))
+
+
+class WebUserManagementAndSeedDemoTests(TestCase):
+    """Verify Web Admin user create/edit workflows (with Department/CEO) and seed_demo command."""
+
+    def setUp(self):
+        self.admin = auth_service.create_user_account(
+            username='web_user_admin',
+            password='AdminPassword123!',
+            email='webadmin@example.com',
+            role='admin',
+        )
+        self.dept_it = Department.objects.create(name='Information Technology', code='IT')
+        self.dept_fin = Department.objects.create(name='Finance', code='FIN')
+        self.client = Client()
+        self.client.force_login(self.admin)
+
+    def test_user_create_and_edit_support_department_ceo_and_2fa_reset(self):
+        # Create a CEO user assigned to Finance via /users/create/
+        create_resp = self.client.post(
+            reverse('user_create'),
+            {
+                'username': 'ceo_web_user',
+                'first_name': 'Somsack',
+                'last_name': 'CEO',
+                'email': 'CEO.Web@Example.com',
+                'password': 'StrongCeoPassword123!',
+                'role': 'ceo',
+                'department_id': str(self.dept_fin.pk),
+            },
+            follow=True,
+        )
+        self.assertEqual(create_resp.status_code, 200)
+        ceo_user = User.objects.get(username='ceo_web_user')
+        self.assertEqual(ceo_user.email, 'ceo.web@example.com')
+        self.assertTrue(ceo_user.groups.filter(name='CEO').exists())
+        self.assertEqual(ceo_user.profile.department, self.dept_fin)
+        self.assertContains(create_resp, 'Finance (FIN)')
+
+        # Enable 2FA then verify admin can edit role/department/password/2FA reset via /users/<pk>/edit/
+        tf = auth_service.setup_user_two_factor(ceo_user)
+        auth_service.enable_user_two_factor(tf)
+        self.assertTrue(auth_service.user_has_2fa_enabled(ceo_user))
+
+        edit_resp = self.client.post(
+            reverse('user_edit', args=[ceo_user.pk]),
+            {
+                'first_name': 'Somsack',
+                'last_name': 'Manager',
+                'email': 'mgr.web@example.com',
+                'role': 'manager',
+                'department_id': str(self.dept_it.pk),
+                'is_active': 'on',
+                'new_password': 'UpdatedManagerPass123!',
+                'reset_2fa': 'on',
+            },
+            follow=True,
+        )
+        self.assertEqual(edit_resp.status_code, 200)
+        ceo_user.refresh_from_db()
+        self.assertEqual(ceo_user.email, 'mgr.web@example.com')
+        self.assertFalse(ceo_user.groups.filter(name='CEO').exists())
+        self.assertTrue(ceo_user.groups.filter(name='Manager').exists())
+        self.assertEqual(ceo_user.profile.department, self.dept_it)
+        self.assertTrue(ceo_user.check_password('UpdatedManagerPass123!'))
+        self.assertFalse(auth_service.user_has_2fa_enabled(ceo_user))
+
+        # Weak password rejected cleanly on /users/create/
+        weak_resp = self.client.post(
+            reverse('user_create'),
+            {
+                'username': 'weak_pw_user',
+                'email': 'weak@example.com',
+                'password': '123',
+                'role': 'user',
+                'department_id': str(self.dept_it.pk),
+            },
+        )
+        self.assertEqual(weak_resp.status_code, 200)
+        self.assertFalse(User.objects.filter(username='weak_pw_user').exists())
+
+        # Superuser accounts remain protected from /users/<pk>/edit/
+        su = User.objects.create_user(username='protected_su', password='SuperPassword123!', is_superuser=True)
+        su_resp = self.client.get(reverse('user_edit', args=[su.pk]))
+        self.assertEqual(su_resp.status_code, 302)
+
+    def test_seed_demo_requires_debug_or_force_and_is_idempotent(self):
+        from documents.models import Document, DocumentTemplate
+        from signatures.models import OrganizationStamp, PersonalSignature, SignatureRequest
+
+        with override_settings(DEBUG=False):
+            with self.assertRaises(CommandError):
+                call_command('seed_demo')
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(
+                DEBUG=True,
+                MEDIA_ROOT=media_root,
+                FILE_ENCRYPTION_KEY=Fernet.generate_key().decode(),
+            ):
+                call_command('seed_demo')
+                first_counts = (
+                    Department.objects.count(),
+                    User.objects.count(),
+                    DocumentTemplate.objects.count(),
+                    Document.objects.count(),
+                    PersonalSignature.objects.count(),
+                    OrganizationStamp.objects.count(),
+                    SignatureRequest.objects.count(),
+                )
+                self.assertTrue(User.objects.filter(username='demo_ceo', groups__name='CEO').exists())
+                self.assertGreaterEqual(DocumentTemplate.objects.count(), 3)
+                self.assertGreaterEqual(Document.objects.count(), 4)
+                self.assertGreaterEqual(OrganizationStamp.objects.count(), 2)
+                self.assertGreaterEqual(SignatureRequest.objects.count(), 2)
+
+                # Second execution remains idempotent without duplicating records
+                call_command('seed_demo')
+                second_counts = (
+                    Department.objects.count(),
+                    User.objects.count(),
+                    DocumentTemplate.objects.count(),
+                    Document.objects.count(),
+                    PersonalSignature.objects.count(),
+                    OrganizationStamp.objects.count(),
+                    SignatureRequest.objects.count(),
+                )
+                self.assertEqual(first_counts, second_counts)

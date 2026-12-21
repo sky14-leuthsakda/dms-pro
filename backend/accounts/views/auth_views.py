@@ -104,56 +104,135 @@ def user_list(request):
     return render(request, 'accounts/user_list.html', {'users': users})
 
 
+def _extract_validation_error_message(exc):
+    """Flatten Django ValidationError into a single user-friendly Lao message."""
+    if hasattr(exc, 'message_dict'):
+        first_messages = next(iter(exc.message_dict.values()), [])
+        if first_messages:
+            return first_messages[0]
+    if getattr(exc, 'messages', None):
+        return exc.messages[0]
+    return 'ຂໍ້ມູນບໍ່ຖືກຕ້ອງ — ກະລຸນາກວດສອບຄືນ'
+
+
 @staff_member_required
 def user_create(request):
-    """Create a new user account and assign its role (Admin/Staff only)."""
+    """Create a new user account with role and department (Admin/Staff only)."""
+    departments = selectors.get_all_departments()
+
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
         first_name = request.POST.get('first_name', '').strip()
         last_name = request.POST.get('last_name', '').strip()
         email = request.POST.get('email', '').strip()
         password = request.POST.get('password', '')
-        role = request.POST.get('role', 'user')
-
-        if selectors.check_username_exists(username):
-            return render(request, 'accounts/user_create.html', {
-                'error': 'ຊື່ຜູ້ໃຊ້ນີ້ມີຢູ່ໃນລະບົບແລ້ວ',
-                'username': username,
-                'email': email,
-                'first_name': first_name,
-                'last_name': last_name,
-            })
-
-        if email and selectors.check_email_exists(email):
-            return render(request, 'accounts/user_create.html', {
-                'error': 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ',
-                'username': username,
-                'email': email,
-                'first_name': first_name,
-                'last_name': last_name,
-            })
+        role = request.POST.get('role', 'user').strip()
+        department_id = request.POST.get('department_id', '').strip()
+        department = selectors.get_department_by_id(department_id) if department_id else None
 
         try:
-            auth_service.create_user_account(
+            auth_service.create_user_by_admin(
                 username=username,
                 password=password,
                 email=email,
                 first_name=first_name,
                 last_name=last_name,
-                role=role
+                role=role,
+                department=department,
+                actor=request.user,
+                request=request,
             )
-        except ValidationError:
+        except ValidationError as exc:
             return render(request, 'accounts/user_create.html', {
-                'error': 'ອີເມວນີ້ມີຢູ່ໃນລະບົບແລ້ວ',
+                'error': _extract_validation_error_message(exc),
                 'username': username,
                 'email': email,
                 'first_name': first_name,
                 'last_name': last_name,
+                'selected_role': role,
+                'selected_department_id': department.pk if department else '',
+                'departments': departments,
             })
+
         messages.success(request, f'ສ້າງຜູ້ໃຊ້ "{username}" ສຳເລັດແລ້ວ')
         return redirect('user_list')
 
-    return render(request, 'accounts/user_create.html')
+    return render(request, 'accounts/user_create.html', {
+        'departments': departments,
+        'selected_role': 'user',
+        'selected_department_id': '',
+    })
+
+
+@staff_member_required
+def user_edit(request, pk):
+    """Update an existing non-superuser's profile, department, role, status, or password."""
+    target_user = selectors.get_user_by_id(pk)
+    if not target_user:
+        raise Http404("User not found")
+
+    if target_user.is_superuser:
+        messages.error(request, 'ບໍ່ສາມາດແກ້ໄຂບັນຊີ Superuser ຜ່ານໜ້ານີ້ໄດ້')
+        return redirect('user_list')
+
+    departments = selectors.get_all_departments()
+    profile_obj = getattr(target_user, 'profile', None)
+    two_factor = selectors.get_user_two_factor(target_user)
+    is_2fa_enabled = bool(two_factor and two_factor.is_enabled)
+
+    if request.method == 'POST':
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        email = request.POST.get('email', '').strip()
+        role = request.POST.get('role', 'user').strip()
+        department_id = request.POST.get('department_id', '').strip()
+        department = selectors.get_department_by_id(department_id) if department_id else None
+        is_active = request.POST.get('is_active') == 'on'
+        new_password = request.POST.get('new_password', '')
+        reset_2fa = request.POST.get('reset_2fa') == 'on'
+
+        try:
+            auth_service.update_user_by_admin(
+                target_user=target_user,
+                first_name=first_name,
+                last_name=last_name,
+                email=email,
+                role=role,
+                department=department,
+                is_active=is_active,
+                new_password=new_password,
+                reset_2fa=reset_2fa,
+                actor=request.user,
+                request=request,
+            )
+        except ValidationError as exc:
+            return render(request, 'accounts/user_edit.html', {
+                'target_user': target_user,
+                'error': _extract_validation_error_message(exc),
+                'first_name': first_name,
+                'last_name': last_name,
+                'email': email,
+                'selected_role': role,
+                'selected_department_id': department.pk if department else '',
+                'is_active': is_active,
+                'is_2fa_enabled': is_2fa_enabled,
+                'departments': departments,
+            })
+
+        messages.success(request, f'ອັບເດດຂໍ້ມູນຜູ້ໃຊ້ "{target_user.username}" ສຳເລັດແລ້ວ')
+        return redirect('user_list')
+
+    return render(request, 'accounts/user_edit.html', {
+        'target_user': target_user,
+        'first_name': target_user.first_name,
+        'last_name': target_user.last_name,
+        'email': target_user.email,
+        'selected_role': selectors.get_user_role(target_user),
+        'selected_department_id': profile_obj.department_id if profile_obj and profile_obj.department_id else '',
+        'is_active': target_user.is_active,
+        'is_2fa_enabled': is_2fa_enabled,
+        'departments': departments,
+    })
 
 
 @staff_member_required

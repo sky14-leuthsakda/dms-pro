@@ -209,3 +209,9 @@ When updating the Expo mobile client to consume `/api/v1/`, align these client T
 | `POST /api/v1/notifications/{id}/read/` | Bearer | — | Marks notification as read and returns updated `unreadCount`. |
 | `POST /api/v1/notifications/read-all/` | Bearer | — | Marks all user unread notifications as read. |
 | `GET /api/v1/audit-logs/` | Admin / Manager / CEO | `?action=&user=&document=&search=&page=` | Paginated enterprise audit trail (`403` for standard employees). |
+
+### E. Interactive API Documentation (Development Mode Only)
+When `DEBUG=True`, OpenAPI 3 documentation is available in the browser without exposing production schema metadata when `DEBUG=False` (`404`):
+- `GET /api/v1/docs/` — Interactive Swagger UI (supports Bearer JWT `Authorize`).
+- `GET /api/v1/redoc/` — Redoc reference documentation.
+- `GET /api/v1/schema/` — OpenAPI 3 schema (`JSON`/`YAML`).

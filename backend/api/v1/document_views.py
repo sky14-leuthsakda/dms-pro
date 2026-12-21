@@ -2,6 +2,7 @@ import mimetypes
 
 from django.db.models import Count
 from django.http import HttpResponse
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -86,6 +87,19 @@ class DocumentListAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=['Documents'],
+        summary='List Space-Scoped documents',
+        parameters=[
+            OpenApiParameter('search', OpenApiTypes.STR, description='Search title, description, or extracted text'),
+            OpenApiParameter('space', OpenApiTypes.STR, description='Filter by Space Scope: personal, department, public'),
+            OpenApiParameter('category', OpenApiTypes.INT, description='Filter by category ID'),
+            OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status: draft, review, approved, archived'),
+            OpenApiParameter('confidentiality', OpenApiTypes.STR, description='Filter by confidentiality level'),
+            OpenApiParameter('tab', OpenApiTypes.STR, description='all or favorites'),
+        ],
+        responses={200: DocumentSummarySerializer(many=True)},
+    )
     def get(self, request):
         query = (request.query_params.get('search') or request.query_params.get('q') or '').strip()
         category_id = request.query_params.get('category', '').strip()
@@ -125,6 +139,26 @@ class DocumentUploadAPIView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
 
+    @extend_schema(
+        tags=['Documents'],
+        summary='Upload a new encrypted document',
+        request={
+            'multipart/form-data': {
+                'type': 'object',
+                'properties': {
+                    'title': {'type': 'string'},
+                    'description': {'type': 'string'},
+                    'file': {'type': 'string', 'format': 'binary'},
+                    'category': {'type': 'integer'},
+                    'status': {'type': 'string'},
+                    'confidentiality': {'type': 'string'},
+                    'department': {'type': 'integer'},
+                },
+                'required': ['title', 'file'],
+            }
+        },
+        responses={201: DocumentDetailSerializer},
+    )
     def post(self, request):
         if not policies.can_upload_document(request.user):
             return _error_response('permission_denied', 'ທ່ານບໍ່ມີສິດອັບໂຫຼດເອກະສານ', status.HTTP_403_FORBIDDEN)
@@ -162,6 +196,7 @@ class DocumentDetailAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Documents'], summary='Get document details', responses={200: DocumentDetailSerializer})
     def get(self, request, pk):
         document = selectors.get_document_detail(pk, user=request.user)
         if not document:
@@ -169,6 +204,7 @@ class DocumentDetailAPIView(APIView):
         serializer = DocumentDetailSerializer(document, context={'request': request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+    @extend_schema(tags=['Documents'], summary='Update document metadata or upload a new version', request=OpenApiTypes.OBJECT, responses={200: DocumentDetailSerializer})
     def patch(self, request, pk):
         document = selectors.get_document_by_id(pk, user=request.user)
         if not document:
@@ -210,6 +246,7 @@ class DocumentDetailAPIView(APIView):
         serializer = DocumentDetailSerializer(updated, context={'request': request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+    @extend_schema(tags=['Documents'], summary='Soft-delete document to trash', responses={200: OpenApiTypes.OBJECT})
     def delete(self, request, pk):
         document = selectors.get_document_by_id(pk, user=request.user)
         if not document:
@@ -226,6 +263,12 @@ class DocumentFileServeAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=['Documents'],
+        summary='Stream or download decrypted document file',
+        parameters=[OpenApiParameter('download', OpenApiTypes.STR, description='Pass "1" for Content-Disposition: attachment')],
+        responses={(200, 'application/octet-stream'): OpenApiTypes.BINARY},
+    )
     def get(self, request, pk):
         document = selectors.get_document_by_id(pk, include_deleted=True, user=request.user)
         if not document:
@@ -252,6 +295,12 @@ class DocumentVersionFileServeAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=['Documents'],
+        summary='Stream or download historical document version file',
+        parameters=[OpenApiParameter('download', OpenApiTypes.STR, description='Pass "1" for attachment download')],
+        responses={(200, 'application/octet-stream'): OpenApiTypes.BINARY},
+    )
     def get(self, request, pk, version_id):
         document = selectors.get_document_by_id(pk, user=request.user)
         if not document:
@@ -288,6 +337,7 @@ class DashboardSummaryAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Dashboard'], summary='Get mobile home dashboard summary', responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         user = request.user
         scoped_docs = policies.scope_documents_for_user(user)
@@ -353,6 +403,7 @@ class DocumentCategoryListAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Documents'], summary='List document categories', responses={200: CategorySerializer(many=True)})
     def get(self, request):
         scoped_docs = policies.scope_documents_for_user(request.user)
         raw_counts = (
@@ -371,6 +422,7 @@ class DocumentTagListAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Documents'], summary='List document tags', responses={200: TagSerializer(many=True)})
     def get(self, request):
         scoped_docs = policies.scope_documents_for_user(request.user)
         raw_counts = (
@@ -389,6 +441,7 @@ class DocumentFavoriteToggleAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Documents'], summary='Toggle document favorite', request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, pk):
         document = selectors.get_document_by_id(pk, user=request.user)
         if not document:
@@ -403,6 +456,7 @@ class DocumentCommentCreateAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Documents'], summary='Add document comment', request=DocumentCommentCreateSerializer, responses={201: DocumentCommentSerializer})
     def post(self, request, pk):
         document = selectors.get_document_by_id(pk, user=request.user)
         if not document:
@@ -425,6 +479,7 @@ class DocumentCommentDeleteAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Documents'], summary='Delete document comment', responses={200: OpenApiTypes.OBJECT})
     def delete(self, request, comment_id):
         comment = selectors.get_document_comment_by_id(comment_id)
         if not comment or not policies.can_view_document(request.user, comment.document):
@@ -440,6 +495,7 @@ class DocumentShareCreateAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Documents'], summary='Create document share link', request=DocumentShareCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request, pk):
         document = selectors.get_document_by_id(pk, user=request.user)
         if not document:
@@ -473,6 +529,7 @@ class DocumentTrashListAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Documents'], summary='List soft-deleted trash documents', responses={200: DocumentSummarySerializer(many=True)})
     def get(self, request):
         trash_docs = selectors.get_trash_documents(request.user)
         paginator = StandardResultsSetPagination()
@@ -486,6 +543,7 @@ class DocumentRestoreAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Documents'], summary='Restore document from trash', request=None, responses={200: DocumentDetailSerializer})
     def post(self, request, pk):
         document = selectors.get_document_by_id(pk, include_deleted=True, user=request.user)
         if not document or not document.is_deleted:
@@ -502,6 +560,7 @@ class TemplateListAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Templates'], summary='List organization & department templates', responses={200: DocumentTemplateSerializer(many=True)})
     def get(self, request):
         category_id = request.query_params.get('category', '').strip()
         query = (request.query_params.get('search') or request.query_params.get('q') or '').strip()
@@ -517,6 +576,7 @@ class TemplateDownloadAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Templates'], summary='Download document template file', responses={(200, 'application/octet-stream'): OpenApiTypes.BINARY})
     def get(self, request, pk):
         template = selectors.get_template_by_id(pk, user=request.user)
         if not template:
@@ -536,6 +596,7 @@ class AuditLogListAPIView(APIView):
 
     permission_classes = [IsAuthenticated, IsAdminOrManager]
 
+    @extend_schema(tags=['Audit'], summary='List enterprise audit logs (Admin/Manager/CEO)', responses={200: AuditLogSerializer(many=True)})
     def get(self, request):
         action_filter = request.query_params.get('action', '').strip()
         user_filter = request.query_params.get('user', '').strip()

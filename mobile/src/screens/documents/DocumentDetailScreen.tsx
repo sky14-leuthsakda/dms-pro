@@ -3,8 +3,7 @@ import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Button } from '../../components/common/Button';
 import { colors } from '../../theme/colors';
 
-export const DocumentDetailScreen = ({ route }: any) => {
-  const { id } = route.params || { id: 1 };
+export const DocumentDetailScreen = () => {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>

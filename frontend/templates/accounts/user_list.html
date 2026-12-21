@@ -26,6 +26,7 @@
             <tr>
                 <th>ຜູ້ໃຊ້</th>
                 <th>ອີເມວ</th>
+                <th>ພະແນກ</th>
                 <th>ສິດ / ບົດບາດ</th>
                 <th>ສະຖານະ</th>
                 <th>ວັນທີສ້າງ</th>
@@ -49,6 +50,13 @@
                 <td style="font-size:13px;color:var(--text-secondary)">
                     {{ u.email|default:"—" }}
                 </td>
+                <td style="font-size:13px;color:var(--text-secondary)">
+                    {% if u.profile.department %}
+                        {{ u.profile.department.name }}{% if u.profile.department.code %} ({{ u.profile.department.code }}){% endif %}
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
                 <td>
                     {% if u.is_superuser %}
                     <span class="badge-pill-custom bg-danger text-white">ຜູ້ດູແລສູງສຸດ</span>
@@ -56,7 +64,7 @@
                     <span class="badge-pill-custom bg-primary text-white">ຜູ້ດູແລລະບົບ</span>
                     {% elif u.groups.all %}
                         {% for g in u.groups.all %}
-                        <span class="badge-pill-custom bg-info text-white">{{ g.name }}</span>
+                        <span class="badge-pill-custom {% if g.name == 'CEO' %}bg-warning text-dark{% else %}bg-info text-white{% endif %}">{{ g.name }}</span>
                         {% endfor %}
                     {% else %}
                     <span class="badge-pill-custom badge-status-approved">ຜູ້ໃຊ້ງານ</span>
@@ -68,15 +76,23 @@
                     {% else %}
                     <span class="badge-pill-custom badge-status-archived">ຖືກປິດ</span>
                     {% endif %}
+                    {% if u.two_factor.is_enabled %}
+                    <span class="badge-pill-custom bg-light text-primary border ms-1" title="2FA Enabled">2FA</span>
+                    {% endif %}
                 </td>
                 <td style="font-size:12.5px;color:var(--text-muted)">
                     {{ u.date_joined|date:"d/m/Y" }}
                 </td>
                 <td class="text-end">
                     {% if not u.is_superuser %}
-                    <a href="/users/delete/{{ u.id }}/" class="btn-icon text-danger" title="ລົບຜູ້ໃຊ້">
-                        <i class="bi bi-trash3-fill"></i>
-                    </a>
+                    <div class="d-inline-flex align-items-center gap-1">
+                        <a href="{% url 'user_edit' u.id %}" class="btn-icon text-primary" title="ແກ້ໄຂຜູ້ໃຊ້">
+                            <i class="bi bi-pencil-square"></i>
+                        </a>
+                        <a href="{% url 'user_delete' u.id %}" class="btn-icon text-danger" title="ລົບຜູ້ໃຊ້">
+                            <i class="bi bi-trash3-fill"></i>
+                        </a>
+                    </div>
                     {% else %}
                     <span class="text-muted" style="font-size:12px">ບັນຊີທີ່ປົກປ້ອງໄວ້</span>
                     {% endif %}
@@ -84,7 +100,7 @@
             </tr>
             {% empty %}
             <tr>
-                <td colspan="6" class="text-center py-5 text-muted">
+                <td colspan="7" class="text-center py-5 text-muted">
                     ບໍ່ມີຜູ້ໃຊ້ໃນລະບົບ
                 </td>
             </tr>
