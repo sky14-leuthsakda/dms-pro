@@ -2,9 +2,15 @@
 
 ## Status
 
-The Django project now exposes a versioned REST API under `/api/v1/` in `backend/api/` using Django REST Framework and SimpleJWT (`Bearer` tokens), alongside the existing web routes (`accounts`, `documents`, `signatures`) that serve Django HTML and web session AJAX.
+The Django project exposes a versioned REST API under `/api/v1/` in `backend/api/` using Django REST Framework and SimpleJWT (`Bearer` tokens), alongside the existing web routes (`accounts`, `documents`, `signatures`) that serve Django HTML and web session AJAX.
 
-The authoritative `/api/v1/` endpoint specification and remaining mobile client type alignment notes are documented in [V1_CONTRACT.md](V1_CONTRACT.md). Do **not** infer API payloads from Django HTML views or unaligned TypeScript interfaces in `mobile/src/`—keep `mobile/src/types/` and `mobile/src/services/api/` synchronized with [V1_CONTRACT.md](V1_CONTRACT.md).
+Phase 2 hardening and rich mobile endpoints are now implemented and documented in [V1_CONTRACT.md](V1_CONTRACT.md):
+- Global DRF rate limiting (`AnonRateThrottle`, `UserRateThrottle`, `ScopedRateThrottle`), single-use 2FA handoff tokens, fail-fast production configuration validation, magic-byte + Pillow image upload verification, sanitized `Content-Disposition` headers, and trusted-proxy IP resolution.
+- Simultaneous Username or case-insensitive Email login, unique email enforcement, `avatarUrl` exposure, and account self-service endpoints (`/api/v1/auth/me/`, `/api/v1/auth/me/avatar/`, `/api/v1/auth/change-password/`, `/api/v1/auth/password-reset/`, `/api/v1/auth/2fa/setup/`, `/api/v1/auth/2fa/disable/`).
+- Rich mobile home dashboard summary (`/api/v1/dashboard/summary/`), historical document version downloads (`/api/v1/documents/{id}/versions/{version_id}/file/`), and stamped PDF certificate downloads (`/api/v1/signatures/certificates/{certificateId}/pdf/`).
+- Reusable personal signatures (`/api/v1/signatures/personal/`) and CEO/Admin-managed department and company stamps (`/api/v1/signatures/stamps/`) integrated into document signing and PDF certificate generation.
+
+The authoritative `/api/v1/` endpoint specification and mobile client alignment notes are documented in [V1_CONTRACT.md](V1_CONTRACT.md). Do **not** infer API payloads from Django HTML views or unaligned TypeScript interfaces in `mobile/src/`—keep `mobile/src/types/` and `mobile/src/services/api/` synchronized with [V1_CONTRACT.md](V1_CONTRACT.md).
 
 ## Existing Web JSON/AJAX Endpoints
 
@@ -20,34 +26,6 @@ These are existing web/session-oriented routes, not a versioned mobile API. Sess
 
 Other routes in the Django URL configurations primarily render HTML or perform web form actions. Their existence does not make them JSON API endpoints.
 
-## Mobile Client Expectations (Not Implemented as a Contract)
-
-The client combines these relative paths with its `/api/v1` base URL. They are listed to make the integration gap visible; route names, authentication, request schemas, and response schemas must be confirmed by the backend/web maintainer before implementation.
-
-| Mobile service operation | Client path | Current client request/response expectation |
-| --- | --- | --- |
-| Login | `POST /auth/login/` | Sends JSON `username` and `password`; expects the client `LoginResponse` type. |
-| Verify 2FA | `POST /auth/2fa/verify/` | Sends JSON `tempToken` and `code`; expects `LoginResponse`. |
-| Current user | `GET /auth/me/` | Expects the client `User` type. |
-| Logout | `POST /auth/logout/` | Expects no response data. |
-| List documents | `GET /documents/` | May send `search`, `category`, and `page`; expects `PaginatedDocuments` containing `count`, `results`, `next`, and `previous`. |
-| Document detail | `GET /documents/{id}/` | Expects the client `DocumentItem` type. |
-| Categories | `GET /documents/categories/` | Expects `DocumentCategory[]`. |
-| Upload | `POST /documents/upload/` | Sends multipart form data; expects `DocumentItem`. |
-| Pending signatures | `GET /signatures/pending/` | Expects `SignatureRequest[]`. |
-| Sign document | `POST /signatures/{requestId}/sign/` | Sends JSON `signature` containing a base64 string; expects `{"success": boolean}`. |
-
-These expectations come from `mobile/src/services/api/` and `mobile/src/types/`; they must not be copied into an authoritative API specification without maintainer approval and backend implementation. Some similarly named Django routes serve HTML at the site root, not JSON at `/api/v1/...`.
-
 ## Contract and Ownership
 
-The backend/web maintainer owns the mobile API contract and its documentation. Before implementation, agree on:
-
-- Authentication, session/token lifecycle, 2FA, and authorization rules.
-- Versioned routes, HTTP methods, request/response schemas, pagination, and standard errors.
-- File upload/download behavior and document confidentiality requirements.
-- API base URL configuration and how each supported mobile target reaches the development server.
-
-After those decisions are approved, promote and finalize the contract in [V1_CONTRACT.md](V1_CONTRACT.md) (including field definitions and examples) and keep it synchronized with focused Django API tests and the mobile client. Until then, report missing endpoints explicitly; do not infer payloads from Django models, web templates, or unapproved client interfaces.
-
-See [V1_CONTRACT.md](V1_CONTRACT.md) for the draft Phase 3 mobile API proposal and the verified list of mismatches between `mobile/src/` and `backend/`.
+The backend/web maintainer owns the mobile API contract and its documentation. See [V1_CONTRACT.md](V1_CONTRACT.md) for the authoritative `/api/v1/` contract, request/response schemas, throttling limits, RBAC/Space Scope rules, and client alignment notes.

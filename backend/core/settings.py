@@ -10,10 +10,12 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 from dotenv import load_dotenv
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent   # ຊີ້ໄປ backend/
@@ -39,13 +41,44 @@ NOTIFICATIONS_EMAIL_ASYNC = os.getenv('NOTIFICATIONS_EMAIL_ASYNC', 'True') == 'T
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-dms-pro-super-secret-key-change-in-prod-2026")
+INSECURE_SECRET_KEY = "django-insecure-dms-pro-super-secret-key-change-in-prod-2026"
+SECRET_KEY = os.getenv("SECRET_KEY", INSECURE_SECRET_KEY)
 DEBUG = os.getenv("DEBUG", "False") == "True"
 
 raw_hosts = os.getenv("ALLOWED_HOSTS", "*")
 ALLOWED_HOSTS = [h.strip() for h in raw_hosts.split(",") if h.strip()]
 if not ALLOWED_HOSTS:
     ALLOWED_HOSTS = ["*"]
+
+raw_trusted_proxies = os.getenv("TRUSTED_PROXY_IPS", "")
+TRUSTED_PROXY_IPS = [ip.strip() for ip in raw_trusted_proxies.split(",") if ip.strip()]
+
+
+def validate_production_settings(debug, secret_key, allowed_hosts):
+    """Fail fast when production settings use insecure secret key or wildcard hosts."""
+    if debug:
+        return
+    if (
+        not secret_key
+        or secret_key == INSECURE_SECRET_KEY
+        or str(secret_key).startswith("django-insecure-")
+    ):
+        raise ImproperlyConfigured(
+            "SECRET_KEY must be set to a secure non-default value when DEBUG is False."
+        )
+    if not allowed_hosts or "*" in allowed_hosts:
+        raise ImproperlyConfigured(
+            "ALLOWED_HOSTS must list explicit hostnames and cannot contain '*' when DEBUG is False."
+        )
+
+
+_skip_prod_validation = (
+    "test" in sys.argv
+    or "makemigrations" in sys.argv
+    or ("check" in sys.argv and "--deploy" not in sys.argv)
+)
+if not DEBUG and not _skip_prod_validation:
+    validate_production_settings(DEBUG, SECRET_KEY, ALLOWED_HOSTS)
 
 raw_csrf = os.getenv("CSRF_TRUSTED_ORIGINS", "https://dms-pro.onrender.com,http://localhost:8000,http://127.0.0.1:8000")
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in raw_csrf.split(",") if o.strip()]
@@ -150,6 +183,11 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+AUTHENTICATION_BACKENDS = [
+    'accounts.backends.EmailOrUsernameModelBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
@@ -212,6 +250,17 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    'DEFAULT_THROTTLE_CLASSES': (
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
+    ),
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '60/minute',
+        'user': '300/minute',
+        'auth': '20/minute',
+        'password_reset': '10/minute',
+    },
     'DEFAULT_PAGINATION_CLASS': 'api.pagination.StandardResultsSetPagination',
     'PAGE_SIZE': 20,
     'EXCEPTION_HANDLER': 'api.exceptions.api_exception_handler',

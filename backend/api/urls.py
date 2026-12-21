@@ -1,14 +1,21 @@
 from django.urls import path
 
 from .v1.auth_views import (
+    ChangePasswordAPIView,
+    Disable2FAAPIView,
     LoginAPIView,
     LogoutAPIView,
     MeAPIView,
+    MeAvatarAPIView,
+    PasswordResetConfirmAPIView,
+    PasswordResetRequestAPIView,
     RefreshTokenAPIView,
+    Setup2FAAPIView,
     Verify2FAAPIView,
 )
 from .v1.document_views import (
     AuditLogListAPIView,
+    DashboardSummaryAPIView,
     DocumentCategoryListAPIView,
     DocumentCommentCreateAPIView,
     DocumentCommentDeleteAPIView,
@@ -21,6 +28,7 @@ from .v1.document_views import (
     DocumentTagListAPIView,
     DocumentTrashListAPIView,
     DocumentUploadAPIView,
+    DocumentVersionFileServeAPIView,
     TemplateDownloadAPIView,
     TemplateListAPIView,
 )
@@ -31,9 +39,16 @@ from .v1.notification_views import (
     NotificationSSEStreamView,
 )
 from .v1.signature_views import (
+    CertificatePDFDownloadAPIView,
     CertificateVerifyAPIView,
     DeclineSignatureRequestAPIView,
+    OrganizationStampDetailAPIView,
+    OrganizationStampImageAPIView,
+    OrganizationStampListCreateAPIView,
     PendingSignatureListAPIView,
+    PersonalSignatureDetailAPIView,
+    PersonalSignatureImageAPIView,
+    PersonalSignatureListCreateAPIView,
     SavedSignatureAPIView,
     SentSignatureListAPIView,
     SignatureRequestCreateAPIView,
@@ -45,12 +60,21 @@ from .v1.views import HealthCheckView
 urlpatterns = [
     path('health/', HealthCheckView.as_view(), name='api_v1_health'),
 
-    # Authentication & 2FA
+    # Authentication, 2FA & Self-Service Account
     path('auth/login/', LoginAPIView.as_view(), name='api_v1_auth_login'),
     path('auth/2fa/verify/', Verify2FAAPIView.as_view(), name='api_v1_auth_2fa_verify'),
+    path('auth/2fa/setup/', Setup2FAAPIView.as_view(), name='api_v1_auth_2fa_setup'),
+    path('auth/2fa/disable/', Disable2FAAPIView.as_view(), name='api_v1_auth_2fa_disable'),
     path('auth/refresh/', RefreshTokenAPIView.as_view(), name='api_v1_auth_refresh'),
     path('auth/logout/', LogoutAPIView.as_view(), name='api_v1_auth_logout'),
     path('auth/me/', MeAPIView.as_view(), name='api_v1_auth_me'),
+    path('auth/me/avatar/', MeAvatarAPIView.as_view(), name='api_v1_auth_me_avatar'),
+    path('auth/change-password/', ChangePasswordAPIView.as_view(), name='api_v1_auth_change_password'),
+    path('auth/password-reset/', PasswordResetRequestAPIView.as_view(), name='api_v1_auth_password_reset'),
+    path('auth/password-reset/confirm/', PasswordResetConfirmAPIView.as_view(), name='api_v1_auth_password_reset_confirm'),
+
+    # Mobile Rich Home Dashboard Summary
+    path('dashboard/summary/', DashboardSummaryAPIView.as_view(), name='api_v1_dashboard_summary'),
 
     # Documents, Categories, Tags, Trash & Audit Logs
     path('documents/', DocumentListAPIView.as_view(), name='api_v1_document_list'),
@@ -61,6 +85,7 @@ urlpatterns = [
     path('documents/comments/<int:comment_id>/', DocumentCommentDeleteAPIView.as_view(), name='api_v1_comment_delete'),
     path('documents/<int:pk>/', DocumentDetailAPIView.as_view(), name='api_v1_document_detail'),
     path('documents/<int:pk>/file/', DocumentFileServeAPIView.as_view(), name='api_v1_document_file'),
+    path('documents/<int:pk>/versions/<int:version_id>/file/', DocumentVersionFileServeAPIView.as_view(), name='api_v1_document_version_file'),
     path('documents/<int:pk>/favorite/', DocumentFavoriteToggleAPIView.as_view(), name='api_v1_document_favorite'),
     path('documents/<int:pk>/comments/', DocumentCommentCreateAPIView.as_view(), name='api_v1_document_comments'),
     path('documents/<int:pk>/share/', DocumentShareCreateAPIView.as_view(), name='api_v1_document_share'),
@@ -71,12 +96,19 @@ urlpatterns = [
     path('templates/', TemplateListAPIView.as_view(), name='api_v1_template_list'),
     path('templates/<int:pk>/download/', TemplateDownloadAPIView.as_view(), name='api_v1_template_download'),
 
-    # Digital Signatures Workflow
+    # Digital Signatures Workflow, Personal Signatures & Organization Stamps
     path('signatures/pending/', PendingSignatureListAPIView.as_view(), name='api_v1_signatures_pending'),
     path('signatures/sent/', SentSignatureListAPIView.as_view(), name='api_v1_signatures_sent'),
     path('signatures/signers/', SignerDirectoryAPIView.as_view(), name='api_v1_signatures_signers'),
     path('signatures/saved/', SavedSignatureAPIView.as_view(), name='api_v1_signatures_saved'),
+    path('signatures/personal/', PersonalSignatureListCreateAPIView.as_view(), name='api_v1_personal_signature_list'),
+    path('signatures/personal/<int:pk>/', PersonalSignatureDetailAPIView.as_view(), name='api_v1_personal_signature_detail'),
+    path('signatures/personal/<int:pk>/image/', PersonalSignatureImageAPIView.as_view(), name='api_v1_personal_signature_image'),
+    path('signatures/stamps/', OrganizationStampListCreateAPIView.as_view(), name='api_v1_stamp_list'),
+    path('signatures/stamps/<int:pk>/', OrganizationStampDetailAPIView.as_view(), name='api_v1_stamp_detail'),
+    path('signatures/stamps/<int:pk>/image/', OrganizationStampImageAPIView.as_view(), name='api_v1_stamp_image'),
     path('signatures/certificates/<str:certificate_id>/', CertificateVerifyAPIView.as_view(), name='api_v1_signature_certificate'),
+    path('signatures/certificates/<str:certificate_id>/pdf/', CertificatePDFDownloadAPIView.as_view(), name='api_v1_signature_certificate_pdf'),
     path('signatures/<int:request_id>/sign/', SignSignatureRequestAPIView.as_view(), name='api_v1_signature_sign'),
     path('signatures/<int:request_id>/decline/', DeclineSignatureRequestAPIView.as_view(), name='api_v1_signature_decline'),
 

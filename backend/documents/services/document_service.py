@@ -65,14 +65,28 @@ def create_document(form, user, uploaded_file=None, request=None):
 @transaction.atomic
 def update_document(document, form, new_file=None, version_note='', user=None, request=None):
     """Business Logic ສຳລັບການແກ້ໄຂເອກະສານ ແລະ ສ້າງ Version ໃໝ່ອັດຕະໂນມັດຖ້າມີໄຟລ໌ໃໝ່"""
-    old_file = document.file
+    old_file = None
+    old_file_size = 0
+    if new_file:
+        # Read the persisted DB file before form.save() because ModelForm.is_valid()
+        # mutates document.file in-place to the new uploaded file.
+        persisted_doc = Document.objects.only('file', 'file_size').filter(pk=document.pk).first()
+        if persisted_doc and persisted_doc.file:
+            old_file = persisted_doc.file
+            old_file_size = persisted_doc.file_size or 0
+            if not old_file_size:
+                try:
+                    old_file_size = old_file.size
+                except Exception:
+                    old_file_size = 0
+
     doc = form.save(commit=False)
     if new_file:
         doc.file_size = new_file.size
     doc.save()
     form.save_m2m()
 
-    if new_file:
+    if new_file and old_file:
         last_version = document.versions.first()
         next_version_number = (last_version.version_number + 1) if last_version else 1
         note = version_note or f'ອັບເດດສະບັບ v{next_version_number}'
@@ -80,7 +94,7 @@ def update_document(document, form, new_file=None, version_note='', user=None, r
             document=document,
             file=old_file,
             version_number=next_version_number,
-            file_size=old_file.size if hasattr(old_file, 'size') else 0,
+            file_size=old_file_size,
             note=note,
             edited_by=user,
         )

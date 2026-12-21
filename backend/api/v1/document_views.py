@@ -11,10 +11,14 @@ from rest_framework.views import APIView
 from api.pagination import StandardResultsSetPagination
 from api.permissions import IsAdminOrManager
 from documents import policies, selectors
+from documents.models import Category, DocumentFavorite, Tag
 from documents.forms import DocumentForm
-from documents.models import Category, Tag
-from documents.services import comment_service, document_service, share_service
+from documents.services import comment_service, document_service, share_service, version_service
+from documents.validators import sanitize_download_filename
+from services.audit_service import log_enterprise_action
+from signatures import selectors as sig_selectors
 from signatures.models import SignatureRequest
+from .serializers.auth_serializers import UserProfileSerializer
 from .serializers.document_serializers import (
     AuditLogSerializer,
     CategorySerializer,
@@ -26,6 +30,8 @@ from .serializers.document_serializers import (
     DocumentTemplateSerializer,
     TagSerializer,
 )
+from .serializers.notification_serializers import NotificationSerializer
+from .serializers.signature_serializers import SignatureRequestSerializer
 
 
 def _error_response(code, message, http_status, details=None):
@@ -35,10 +41,21 @@ def _error_response(code, message, http_status, details=None):
     )
 
 
-def _document_list_context(user, queryset):
-    """Precompute favorite and pending-signature IDs in bulk to avoid N+1 queries."""
-    doc_ids = list(queryset.values_list('id', flat=True))
-    favorite_ids = selectors.get_user_favorite_ids(user)
+def _document_list_context(user, docs):
+    """Precompute favorite and pending-signature IDs in bulk for the given page of documents."""
+    doc_ids = [doc.pk for doc in docs] if docs else []
+    if not doc_ids:
+        return {
+            'favorite_ids': set(),
+            'pending_signature_doc_ids': set(),
+        }
+
+    favorite_ids = set(
+        DocumentFavorite.objects.filter(
+            user=user,
+            document_id__in=doc_ids,
+        ).values_list('document_id', flat=True)
+    )
     pending_signature_doc_ids = set(
         SignatureRequest.objects.filter(
             assigned_to=user,
@@ -96,7 +113,7 @@ class DocumentListAPIView(APIView):
 
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(documents, request, view=self)
-        context = _document_list_context(request.user, documents)
+        context = _document_list_context(request.user, page)
         context['request'] = request
         serializer = DocumentSummarySerializer(page, many=True, context=context)
         return paginator.get_paginated_response(serializer.data)
@@ -224,9 +241,111 @@ class DocumentFileServeAPIView(APIView):
         content_type, _ = mimetypes.guess_type(document.filename())
         response = HttpResponse(file_content, content_type=content_type or 'application/octet-stream')
         disposition = 'attachment' if is_download else 'inline'
-        response['Content-Disposition'] = f'{disposition}; filename="{document.filename()}"'
+        safe_filename = sanitize_download_filename(document.filename(), default='document')
+        response['Content-Disposition'] = f'{disposition}; filename="{safe_filename}"'
         response['Cache-Control'] = 'private, no-store'
         return response
+
+
+class DocumentVersionFileServeAPIView(APIView):
+    """Decrypt and stream a specific historical DocumentVersion file for permitted viewers."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk, version_id):
+        document = selectors.get_document_by_id(pk, user=request.user)
+        if not document:
+            return _error_response('not_found', 'Document not found.', status.HTTP_404_NOT_FOUND)
+
+        version = document.versions.filter(pk=version_id).first()
+        if not version or not version.file:
+            return _error_response('not_found', 'Document version not found.', status.HTTP_404_NOT_FOUND)
+
+        is_download = request.query_params.get('download', '0') == '1'
+        file_content = version_service.read_version_file_content(version)
+        action = 'download' if is_download else 'preview'
+        action_verb = 'ດາວໂຫຼດ' if is_download else 'ເບິ່ງ'
+        log_enterprise_action(
+            request.user,
+            action,
+            document,
+            request,
+            f'{action_verb}ສະບັບເກົ່າ v{version.version_number} ຂອງ: {document.title}',
+        )
+
+        raw_name = version.filename()
+        content_type, _ = mimetypes.guess_type(raw_name)
+        disposition = 'attachment' if is_download else 'inline'
+        safe_filename = sanitize_download_filename(raw_name, default=f'version_{version.version_number}')
+        response = HttpResponse(file_content, content_type=content_type or 'application/octet-stream')
+        response['Content-Disposition'] = f'{disposition}; filename="{safe_filename}"'
+        response['Cache-Control'] = 'private, no-store'
+        return response
+
+
+class DashboardSummaryAPIView(APIView):
+    """Return a Space-Scoped home dashboard summary for the authenticated mobile or web user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        scoped_docs = policies.scope_documents_for_user(user)
+        dept_id = policies.get_user_department_id(user)
+
+        accessible_documents = scoped_docs.count()
+        personal_documents = scoped_docs.filter(uploaded_by=user).count()
+        department_documents = scoped_docs.filter(department_id=dept_id).count() if dept_id is not None else 0
+        public_documents = scoped_docs.filter(confidentiality='public').count()
+
+        pending_requests_qs = sig_selectors.get_pending_signature_requests(user)
+        pending_signatures = pending_requests_qs.count()
+        sent_signature_requests = sig_selectors.get_user_sent_signature_requests(user).count()
+        unread_notifications = selectors.get_unread_notification_count(user)
+        templates_count = policies.scope_templates_for_user(user).count()
+
+        recent_documents = list(
+            scoped_docs.select_related('category', 'department', 'uploaded_by')
+            .prefetch_related('tags')
+            .order_by('-updated_at')[:5]
+        )
+        recent_doc_context = _document_list_context(user, recent_documents)
+        recent_doc_context['request'] = request
+
+        pending_requests = list(pending_requests_qs[:5])
+        recent_notifications = list(selectors.get_user_notifications(user)[:5])
+
+        return Response(
+            {
+                'user': UserProfileSerializer(user, context={'request': request}).data,
+                'counts': {
+                    'accessibleDocuments': accessible_documents,
+                    'personalDocuments': personal_documents,
+                    'departmentDocuments': department_documents,
+                    'publicDocuments': public_documents,
+                    'pendingSignatures': pending_signatures,
+                    'sentSignatureRequests': sent_signature_requests,
+                    'unreadNotifications': unread_notifications,
+                    'templatesCount': templates_count,
+                },
+                'recentDocuments': DocumentSummarySerializer(
+                    recent_documents,
+                    many=True,
+                    context=recent_doc_context,
+                ).data,
+                'pendingSignatureRequests': SignatureRequestSerializer(
+                    pending_requests,
+                    many=True,
+                    context={'request': request},
+                ).data,
+                'recentNotifications': NotificationSerializer(
+                    recent_notifications,
+                    many=True,
+                    context={'request': request},
+                ).data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class DocumentCategoryListAPIView(APIView):
@@ -405,8 +524,9 @@ class TemplateDownloadAPIView(APIView):
 
         content = document_service.serve_template_content(template, user=request.user, request=request)
         content_type, _ = mimetypes.guess_type(template.filename())
+        safe_filename = sanitize_download_filename(template.filename(), default='template')
         response = HttpResponse(content, content_type=content_type or 'application/octet-stream')
-        response['Content-Disposition'] = f'attachment; filename="{template.filename()}"'
+        response['Content-Disposition'] = f'attachment; filename="{safe_filename}"'
         response['Cache-Control'] = 'private, no-store'
         return response
 

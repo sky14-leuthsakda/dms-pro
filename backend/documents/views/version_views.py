@@ -6,6 +6,7 @@ from django.http import HttpResponse, Http404
 
 from .. import policies, selectors
 from ..services import version_service
+from ..validators import sanitize_download_filename
 
 
 @login_required(login_url='/login/')
@@ -33,5 +34,6 @@ def version_serve(request, pk):
     file_content = version_service.read_version_file_content(version)
     content_type, _ = mimetypes.guess_type(version.filename())
     response = HttpResponse(file_content, content_type=content_type or 'application/octet-stream')
-    response['Content-Disposition'] = f'inline; filename="{version.filename()}"'
+    safe_filename = sanitize_download_filename(version.filename())
+    response['Content-Disposition'] = f'inline; filename="{safe_filename}"'
     return response
