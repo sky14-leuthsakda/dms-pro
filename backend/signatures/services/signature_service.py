@@ -3,6 +3,7 @@ from django.utils import timezone
 from ..models import DocumentSignature, SignatureRequest, SavedSignature
 from services.crypto_service import calculate_file_hash
 from services.audit_service import log_enterprise_action
+from services import notification_service
 
 
 @transaction.atomic
@@ -54,6 +55,7 @@ def execute_document_signature(document, user, signature_data, signer_title='',
         user, 'sign', document, request,
         f'ລາຍເຊັນ Digital Signature ບົນເອກະສານ: {document.title} (Cert: {sig.certificate_id})'
     )
+    notification_service.notify_signature_completed(sig)
 
     return sig
 
@@ -83,6 +85,7 @@ def create_signature_request_for_assignee(document, requester, assigned_to, mess
         requester, 'share', document, request,
         f'ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນຫາ {assigned_to.username} ສຳລັບ: {document.title}'
     )
+    notification_service.notify_signature_requested(sig_req)
     return sig_req
 
 
@@ -98,6 +101,7 @@ def create_signature_request(document, requester, form, request=None):
         requester, 'share', document, request,
         f'ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນຫາ {sig_req.assigned_to.username} ສຳລັບ: {document.title}'
     )
+    notification_service.notify_signature_requested(sig_req)
     return sig_req
 
 
@@ -112,4 +116,5 @@ def decline_signature_request(sig_req, user=None, reason='', request=None):
     if reason:
         detail = f'{detail} ({reason})'
     log_enterprise_action(actor, 'decline', sig_req.document, request, detail)
+    notification_service.notify_signature_declined(sig_req, reason=reason)
     return sig_req

@@ -24,6 +24,12 @@ from .v1.document_views import (
     TemplateDownloadAPIView,
     TemplateListAPIView,
 )
+from .v1.notification_views import (
+    NotificationListAPIView,
+    NotificationMarkAllReadAPIView,
+    NotificationMarkReadAPIView,
+    NotificationSSEStreamView,
+)
 from .v1.signature_views import (
     CertificateVerifyAPIView,
     DeclineSignatureRequestAPIView,
@@ -76,4 +82,10 @@ urlpatterns = [
 
     # Audit Logs (Admin / Manager / CEO)
     path('audit-logs/', AuditLogListAPIView.as_view(), name='api_v1_audit_logs'),
+
+    # Notifications & SSE Stream
+    path('notifications/', NotificationListAPIView.as_view(), name='api_v1_notifications'),
+    path('notifications/read-all/', NotificationMarkAllReadAPIView.as_view(), name='api_v1_notifications_read_all'),
+    path('notifications/stream/', NotificationSSEStreamView.as_view(), name='api_v1_notifications_stream'),
+    path('notifications/<int:pk>/read/', NotificationMarkReadAPIView.as_view(), name='api_v1_notification_read'),
 ]

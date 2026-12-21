@@ -2,6 +2,7 @@ from tempfile import TemporaryDirectory
 
 import pyotp
 from cryptography.fernet import Fernet
+from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
@@ -12,7 +13,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import Department
 from accounts.services import auth_service
-from documents.models import AuditLog, Category, Document, DocumentTemplate
+from documents.models import AuditLog, Category, Document, DocumentTemplate, Notification
 from signatures.models import SignatureRequest
 from .exceptions import api_exception_handler
 
@@ -375,3 +376,129 @@ class ApiV1DocumentsTemplatesAndSignaturesTests(APITestCase):
         sig_req.refresh_from_db()
         self.assertEqual(sig_req.status, 'declined')
         self.assertTrue(AuditLog.objects.filter(user=self.ceo, action='decline', document=doc).exists())
+
+
+class ApiV1NotificationAndEmailTests(APITestCase):
+    """Verify real-time SSE notifications, REST inbox/read actions, and email delivery."""
+
+    def setUp(self):
+        cache.clear()
+        self.temp_dir = TemporaryDirectory()
+        self.override = override_settings(
+            MEDIA_ROOT=self.temp_dir.name,
+            FILE_ENCRYPTION_KEY=TEST_FERNET_KEY,
+            NOTIFICATIONS_EMAIL_ASYNC=False,
+            EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+            SITE_URL='https://dms.example.com',
+        )
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.addCleanup(self.temp_dir.cleanup)
+
+        self.dept = Department.objects.create(name='Operations', code='OPS')
+        self.admin = auth_service.create_user_account(
+            username='notify_admin',
+            password='Password123!',
+            email='admin@example.com',
+            role='admin',
+        )
+        self.emp = auth_service.create_user_account(
+            username='notify_emp',
+            password='Password123!',
+            email='emp@example.com',
+            role='user',
+            department=self.dept,
+        )
+        self.ceo = auth_service.create_user_account(
+            username='notify_ceo',
+            password='Password123!',
+            email='ceo@example.com',
+            role='ceo',
+        )
+
+    def _auth_as(self, user):
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        token = str(RefreshToken.for_user(user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+
+    def test_upload_and_signature_trigger_notifications_and_emails(self):
+        self._auth_as(self.emp)
+        with self.captureOnCommitCallbacks(execute=True):
+            upload_resp = self.client.post(
+                reverse('api_v1_document_upload'),
+                {
+                    'title': 'Ops SOP',
+                    'confidentiality': 'internal',
+                    'file': SimpleUploadedFile('sop.pdf', b'%PDF-1.4 sop', content_type='application/pdf'),
+                },
+                format='multipart',
+            )
+        self.assertEqual(upload_resp.status_code, status.HTTP_201_CREATED)
+        doc_id = upload_resp.json()['id']
+
+        # Admin received upload notification + email with configured SITE_URL
+        self.assertTrue(Notification.objects.filter(recipient=self.admin, notification_type='doc_upload').exists())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('https://dms.example.com/detail/', mail.outbox[0].body)
+
+        # Employee requests CEO signature -> CEO receives notification + email
+        with self.captureOnCommitCallbacks(execute=True):
+            req_resp = self.client.post(
+                reverse('api_v1_signature_request_create', args=[doc_id]),
+                {'assignedTo': self.ceo.pk, 'message': 'Please review and sign'},
+                format='json',
+            )
+        self.assertEqual(req_resp.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(Notification.objects.filter(recipient=self.ceo, notification_type='sig_request').exists())
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn('ceo@example.com', mail.outbox[1].to)
+
+    def test_notification_rest_endpoints_sse_stream_and_isolation(self):
+        notif = Notification.objects.create(
+            recipient=self.ceo,
+            actor=self.emp,
+            notification_type='sig_request',
+            title='Sign needed',
+            message='Please sign contract',
+        )
+
+        # Other user cannot read or mark CEO's notification
+        self._auth_as(self.emp)
+        self.assertEqual(self.client.get(reverse('api_v1_notifications')).json()['count'], 0)
+        self.assertEqual(
+            self.client.post(reverse('api_v1_notification_read', args=[notif.pk])).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        # CEO sees SSE event stream with Accept: text/event-stream
+        self._auth_as(self.ceo)
+        sse_resp = self.client.get(
+            f"{reverse('api_v1_notifications_stream')}?once=1",
+            HTTP_ACCEPT='text/event-stream',
+        )
+        self.assertEqual(sse_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(sse_resp['Content-Type'], 'text/event-stream')
+        self.assertEqual(sse_resp['X-Accel-Buffering'], 'no')
+        sse_body = b''.join(sse_resp.streaming_content).decode('utf-8')
+        self.assertIn('event: connected', sse_body)
+        self.assertIn('event: notification', sse_body)
+        self.assertIn('Sign needed', sse_body)
+
+        # Mark single and mark all read
+        list_resp = self.client.get(reverse('api_v1_notifications'))
+        self.assertEqual(list_resp.json()['unreadCount'], 1)
+
+        read_resp = self.client.post(reverse('api_v1_notification_read', args=[notif.pk]))
+        self.assertEqual(read_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(read_resp.json()['unreadCount'], 0)
+
+        Notification.objects.create(
+            recipient=self.ceo,
+            notification_type='doc_comment',
+            title='New comment',
+        )
+        read_all_resp = self.client.post(reverse('api_v1_notifications_read_all'))
+        self.assertEqual(read_all_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(read_all_resp.json()['updated'], 1)
+        self.assertEqual(read_all_resp.json()['unreadCount'], 0)

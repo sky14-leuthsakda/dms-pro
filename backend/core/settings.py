@@ -31,7 +31,9 @@ EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
-DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER or 'noreply@dms-pro.local'
+SITE_URL = os.getenv('SITE_URL', 'http://localhost:8000').rstrip('/')
+NOTIFICATIONS_EMAIL_ASYNC = os.getenv('NOTIFICATIONS_EMAIL_ASYNC', 'True') == 'True'
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/

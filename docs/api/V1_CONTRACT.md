@@ -79,15 +79,19 @@ When updating the Expo mobile client to consume `/api/v1/`, align these client T
 | `GET /api/v1/templates/` | Bearer | `?category=&search=&page=` | Paginated active Org & user-Department templates. |
 | `GET /api/v1/templates/{id}/download/` | Bearer | — | Decrypts and downloads template file + logs `download`. |
 
-### C. Digital Signatures & Audit Logs
+### C. Digital Signatures, Notifications (SSE) & Audit Logs
 | Method & Path | Auth | Request / Query | Behavior |
 | --- | --- | --- | --- |
 | `GET /api/v1/signatures/pending/` | Bearer | `?page=` | Paginated pending `SignatureRequest` inbox for current user. |
 | `GET /api/v1/signatures/sent/` | Bearer | `?page=` | Paginated `SignatureRequest` items sent by current user. |
 | `GET /api/v1/signatures/signers/` | Bearer | — | Active colleagues (`id`, `username`, `fullName`, `role`, `department`) for request assignment. |
-| `POST /api/v1/documents/{id}/signature-requests/` | Bearer | `{"assignedTo": userId, "message": "..."}` | Creates `SignatureRequest` (`201`) on viewable document. |
-| `POST /api/v1/signatures/{requestId}/sign/` | Bearer | `{"signature": "data:image/...", "useSaved": bool, "signerTitle", "signatureType", "notes"}` | Verifies assignee + pending state, executes SHA-256 signature, approves `review` docs, logs `sign`. |
-| `POST /api/v1/signatures/{requestId}/decline/` | Bearer | `{"reason": "..."}` | Declines pending assigned request + logs `decline`. |
+| `POST /api/v1/documents/{id}/signature-requests/` | Bearer | `{"assignedTo": userId, "message": "..."}` | Creates `SignatureRequest` (`201`) on viewable document and triggers SSE + email notification. |
+| `POST /api/v1/signatures/{requestId}/sign/` | Bearer | `{"signature": "data:image/...", "useSaved": bool, "signerTitle", "signatureType", "notes"}` | Verifies assignee + pending state, executes SHA-256 signature, approves `review` docs, logs `sign`, notifies owner. |
+| `POST /api/v1/signatures/{requestId}/decline/` | Bearer | `{"reason": "..."}` | Declines pending assigned request, logs `decline`, notifies requester. |
 | `GET / PUT /api/v1/signatures/saved/` | Bearer | `{"signatureDataUrl", "title"}` *(on PUT)* | Fetch or update saved 1-click profile signature. |
 | `GET /api/v1/signatures/certificates/{certificateId}/` | Bearer | — | Verifies SHA-256 document integrity (`isDocumentIntact`). |
+| `GET /api/v1/notifications/` | Bearer | `?unread=0\|1&page=` | Paginated notification inbox plus `unreadCount`. |
+| `GET /api/v1/notifications/stream/` | Bearer | Header `Last-Event-ID` or `?lastEventId=&once=1` | Real-time SSE (`text/event-stream`) emitting `connected` and `notification` events. |
+| `POST /api/v1/notifications/{id}/read/` | Bearer | — | Marks notification as read and returns updated `unreadCount`. |
+| `POST /api/v1/notifications/read-all/` | Bearer | — | Marks all user unread notifications as read. |
 | `GET /api/v1/audit-logs/` | Admin / Manager / CEO | `?action=&user=&document=&search=&page=` | Paginated enterprise audit trail (`403` for standard employees). |

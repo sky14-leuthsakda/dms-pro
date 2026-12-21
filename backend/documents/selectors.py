@@ -4,7 +4,7 @@ from django.db.models import Q, Sum, Count
 from django.utils import timezone
 from .models import (
     Document, AuditLog, Category, Tag, DocumentVersion,
-    DocumentFavorite, DocumentComment, DocumentShare, DocumentTemplate
+    DocumentFavorite, DocumentComment, DocumentShare, DocumentTemplate, Notification
 )
 from . import policies
 
@@ -229,6 +229,29 @@ def get_template_by_id(pk, user=None):
     if template and user is not None and not policies.can_view_template(user, template):
         return None
     return template
+
+
+def get_user_notifications(user, unread_only=False):
+    """Return notifications belonging to the given user."""
+    qs = Notification.objects.filter(recipient=user).select_related('actor', 'document')
+    if unread_only:
+        qs = qs.filter(is_read=False)
+    return qs
+
+
+def get_unread_notification_count(user):
+    """Return the unread notification count for the given user."""
+    if not user or not user.is_authenticated:
+        return 0
+    return Notification.objects.filter(recipient=user, is_read=False).count()
+
+
+def get_notifications_since_id(user, last_id=0):
+    """Return notifications newer than last_id ordered oldest-first for SSE replay."""
+    return Notification.objects.filter(
+        recipient=user,
+        pk__gt=last_id,
+    ).select_related('actor', 'document').order_by('pk')
 
 
 def _month_start(value, offset=0):

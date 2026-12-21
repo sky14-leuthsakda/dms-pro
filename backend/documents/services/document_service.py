@@ -1,14 +1,12 @@
 import io
 import zipfile
 from pypdf import PdfReader
-from django.conf import settings
-from django.core.mail import send_mail
-from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
 from ..models import Document, DocumentFavorite, DocumentVersion, Category
 from .. import policies
 from services.audit_service import log_enterprise_action
+from services import notification_service
 
 
 def can_user_edit_document(user, document):
@@ -37,31 +35,8 @@ def extract_pdf_text(document):
 
 
 def notify_admins_new_document(document):
-    """ສົ່ງ email ແຈ້ງ admin ທຸກຄົນ ເມື່ອມີເອກະສານໃໝ່ upload"""
-    admin_emails = list(
-        User.objects.filter(is_staff=True).exclude(email='').values_list('email', flat=True)
-    )
-    if not admin_emails:
-        return
-
-    try:
-        send_mail(
-            subject=f'[DMS Pro] ມີເອກະສານໃໝ່: {document.title}',
-            message=(
-                f'ຜູ້ໃຊ້ {document.uploaded_by.username} ໄດ້ອັບໂຫຼດເອກະສານໃໝ່\n\n'
-                f'ຊື່ເອກະສານ: {document.title}\n'
-                f'ໝວດໝູ່: {document.category.name if document.category else "ບໍ່ມີ"}\n'
-                f'ສະຖານະ: {document.get_status_display()}\n'
-                f'ລະດັບຄວາມລັບ: {document.get_confidentiality_display()}\n'
-                f'ວັນທີ: {document.created_at.strftime("%d/%m/%Y %H:%M")}\n\n'
-                f'ເຂົ້າລະບົບເພື່ອກວດເບິ່ງ: http://127.0.0.1:8000/'
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=admin_emails,
-            fail_silently=True,
-        )
-    except Exception:
-        pass
+    """Notify administrators in-app and via non-blocking email for newly uploaded documents."""
+    notification_service.notify_document_uploaded(document)
 
 
 @transaction.atomic
