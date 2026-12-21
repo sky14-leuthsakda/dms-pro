@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
-import { User, LogOut, ShieldCheck, Mail } from 'lucide-react-native';
+import { User, ShieldCheck, Mail } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 import { colors } from '../../theme/colors';
