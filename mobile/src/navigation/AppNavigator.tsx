@@ -1,8 +1,11 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Files, PenTool, Upload, User } from 'lucide-react-native';
+import { Files, Home, PenTool, Upload, User } from 'lucide-react-native';
 
+import { DashboardScreen } from '../screens/home/DashboardScreen';
+import { TemplateListScreen } from '../screens/documents/TemplateListScreen';
+import { NotificationListScreen } from '../screens/notifications/NotificationListScreen';
 import { DocumentListScreen } from '../screens/documents/DocumentListScreen';
 import { DocumentDetailScreen } from '../screens/documents/DocumentDetailScreen';
 import { DocumentUploadScreen } from '../screens/documents/DocumentUploadScreen';
@@ -11,18 +14,85 @@ import { SignPadScreen } from '../screens/signatures/SignPadScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { colors } from '../theme/colors';
 
-const Tab = createBottomTabNavigator();
-const DocStack = createNativeStackNavigator();
-const SigStack = createNativeStackNavigator();
+export type HomeStackParamList = {
+  Dashboard: undefined;
+  TemplateList: undefined;
+  NotificationList: undefined;
+  DocumentDetail: { id: number };
+  SignPad: {
+    requestId: number;
+    documentTitle: string;
+    requesterName?: string;
+    message?: string;
+  };
+};
+
+export type DocumentStackParamList = {
+  DocumentList: undefined;
+  DocumentDetail: { id: number };
+};
+
+export type SignatureStackParamList = {
+  SignatureList: undefined;
+  SignPad: {
+    requestId: number;
+    documentTitle: string;
+    requesterName?: string;
+    message?: string;
+  };
+};
+
+export type AppTabParamList = {
+  HomeTab: undefined;
+  DocumentsTab: undefined;
+  UploadTab: undefined;
+  SignaturesTab: undefined;
+  ProfileTab: undefined;
+};
+
+const Tab = createBottomTabNavigator<AppTabParamList>();
+const HomeStack = createNativeStackNavigator<HomeStackParamList>();
+const DocStack = createNativeStackNavigator<DocumentStackParamList>();
+const SigStack = createNativeStackNavigator<SignatureStackParamList>();
+
+const sharedHeaderOptions = {
+  headerStyle: { backgroundColor: colors.surface },
+  headerTintColor: colors.primary,
+  headerTitleStyle: { fontWeight: '600' as const },
+};
+
+const HomeStackNavigator = () => (
+  <HomeStack.Navigator screenOptions={sharedHeaderOptions}>
+    <HomeStack.Screen
+      name="Dashboard"
+      component={DashboardScreen}
+      options={{ title: 'DMS PRO' }}
+    />
+    <HomeStack.Screen
+      name="TemplateList"
+      component={TemplateListScreen}
+      options={{ title: 'ແບບຟອມອົງກອນ' }}
+    />
+    <HomeStack.Screen
+      name="NotificationList"
+      component={NotificationListScreen}
+      options={{ title: 'ການແຈ້ງເຕືອນ' }}
+    />
+    <HomeStack.Screen
+      name="DocumentDetail"
+      component={DocumentDetailScreen}
+      options={{ title: 'ລາຍລະອຽດເອກະສານ' }}
+    />
+    <HomeStack.Screen
+      name="SignPad"
+      component={SignPadScreen}
+      options={{ title: 'ເຊັນເອກະສານດິຈິຕອນ' }}
+    />
+  </HomeStack.Navigator>
+);
 
 const DocumentStackNavigator = () => (
-  <DocStack.Navigator
-    screenOptions={{
-      headerStyle: { backgroundColor: colors.surface },
-      headerTintColor: colors.primary,
-      headerTitleStyle: { fontWeight: '600' },
-    }}
-  >
+  <DocStack.Navigator screenOptions={sharedHeaderOptions}>
     <DocStack.Screen
       name="DocumentList"
       component={DocumentListScreen}
@@ -37,17 +107,11 @@ const DocumentStackNavigator = () => (
 );
 
 const SignatureStackNavigator = () => (
-  <SigStack.Navigator
-    screenOptions={{
-      headerStyle: { backgroundColor: colors.surface },
-      headerTintColor: colors.primary,
-      headerTitleStyle: { fontWeight: '600' },
-    }}
-  >
+  <SigStack.Navigator screenOptions={sharedHeaderOptions}>
     <SigStack.Screen
       name="SignatureList"
       component={SignatureListScreen}
-      options={{ title: 'ລາຍການລໍຖ້າເຊັນ' }}
+      options={{ title: 'ລາຍການເຊັນເອກະສານ' }}
     />
     <SigStack.Screen
       name="SignPad"
@@ -67,11 +131,18 @@ export const AppNavigator = () => {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
         },
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.primary,
-        headerTitleStyle: { fontWeight: '600' },
+        ...sharedHeaderOptions,
       }}
     >
+      <Tab.Screen
+        name="HomeTab"
+        component={HomeStackNavigator}
+        options={{
+          headerShown: false,
+          tabBarLabel: 'ໜ້າຫຼັກ',
+          tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
+        }}
+      />
       <Tab.Screen
         name="DocumentsTab"
         component={DocumentStackNavigator}

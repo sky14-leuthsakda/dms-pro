@@ -1,19 +1,30 @@
 import React from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
-import { User, LogOut, ShieldCheck, Mail } from 'lucide-react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { User, ShieldCheck, Mail, Building2 } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
+import { showConfirm } from '../../services/alertHelper';
 import { colors } from '../../theme/colors';
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: 'ຜູ້ດູແລລະບົບ (Admin)',
+  ceo: 'ຜູ້ບໍລິຫານ (CEO)',
+  manager: 'ຫົວໜ້າພະແນກ (Manager)',
+  editor: 'ຜູ້ຈັດການເນື້ອຫາ (Editor)',
+  user: 'ພະນັກງານ',
+};
 
 export const ProfileScreen = () => {
   const { user, logout } = useAuth();
 
   const handleLogout = () => {
-    Alert.alert('ອອກຈາກລະບົບ', 'ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການອອກຈາກລະບົບ?', [
-      { text: 'ຍົກເລີກ', style: 'cancel' },
-      { text: 'ອອກຈາກລະບົບ', style: 'destructive', onPress: logout },
-    ]);
+    showConfirm('ອອກຈາກລະບົບ', 'ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການອອກຈາກລະບົບ?', 'ອອກຈາກລະບົບ', () => {
+      void logout();
+    }, true);
   };
+
+  const roleLabel = (user?.role && ROLE_LABELS[user.role]) || user?.role || 'ພະນັກງານ';
+  const is2faEnabled = Boolean(user?.is2faEnabled);
 
   return (
     <View style={styles.container}>
@@ -21,19 +32,26 @@ export const ProfileScreen = () => {
         <View style={styles.avatar}>
           <User size={40} color={colors.primary} />
         </View>
-        <Text style={styles.name}>{user?.fullName || user?.username || 'ຜູ້ໃຊ້ທົດສອບ'}</Text>
-        <Text style={styles.role}>{user?.role || 'ພະນັກງານ'}</Text>
+        <Text style={styles.name}>{user?.fullName || user?.username || '-'}</Text>
+        <Text style={styles.role}>{roleLabel}</Text>
       </View>
 
       <View style={styles.card}>
         <View style={styles.item}>
           <Mail size={18} color={colors.textMuted} />
-          <Text style={styles.itemText}>{user?.email || 'user@example.com'}</Text>
+          <Text style={styles.itemText}>{user?.email || 'ບໍ່ໄດ້ລະບຸອີເມວ'}</Text>
         </View>
         <View style={styles.divider} />
         <View style={styles.item}>
-          <ShieldCheck size={18} color={colors.success} />
-          <Text style={styles.itemText}>ລະບົບຄວາມປອດໄພ 2FA: ເປີດໃຊ້ງານ</Text>
+          <Building2 size={18} color={colors.textMuted} />
+          <Text style={styles.itemText}>ພະແນກ: {user?.department || 'ບໍ່ໄດ້ສັງກັດພະແນກ'}</Text>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.item}>
+          <ShieldCheck size={18} color={is2faEnabled ? colors.success : colors.warning} />
+          <Text style={styles.itemText}>
+            ລະບົບຄວາມປອດໄພ 2FA: {is2faEnabled ? 'ເປີດໃຊ້ງານ' : 'ຍັງບໍ່ໄດ້ເປີດ'}
+          </Text>
         </View>
       </View>
 
@@ -93,6 +111,7 @@ const styles = StyleSheet.create({
   itemText: {
     fontSize: 14,
     color: colors.text,
+    flex: 1,
   },
   divider: {
     height: 1,

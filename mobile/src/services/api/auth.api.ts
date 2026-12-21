@@ -1,10 +1,10 @@
 import { apiClient } from './client';
-import { User, LoginResponse } from '../../types/auth';
+import type { LoginResponse, User } from '../../types/auth';
 
 export const authApi = {
-  async login(username: string, password: string):Promise<LoginResponse> {
+  async login(identifier: string, password: string): Promise<LoginResponse> {
     const response = await apiClient.post<LoginResponse>('/auth/login/', {
-      username,
+      username: identifier,
       password,
     });
     return response.data;
@@ -23,11 +23,11 @@ export const authApi = {
     return response.data;
   },
 
-  async logout(): Promise<void> {
+  async logout(refreshToken?: string | null): Promise<void> {
     try {
-      await apiClient.post('/auth/logout/');
+      await apiClient.post('/auth/logout/', refreshToken ? { refreshToken } : {});
     } catch {
-      // ຍອມຮັບຖ້າ network ຫຼຸດ
+      // Allow local sign-out even if network or token revocation fails
     }
   },
 };

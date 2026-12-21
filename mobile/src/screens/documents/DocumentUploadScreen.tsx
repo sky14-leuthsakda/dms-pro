@@ -1,54 +1,185 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Platform,
+} from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { UploadCloud } from 'lucide-react-native';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
+import { documentsApi } from '../../services/api/documents.api';
+import { extractApiErrorMessage } from '../../services/api/client';
+import { showAlert } from '../../services/alertHelper';
+import type { ConfidentialityLevel, DocumentCategory } from '../../types/document';
 import { colors } from '../../theme/colors';
+
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB per PERMISSIONS_AND_SECURITY.md
+
+const CONFIDENTIALITY_OPTIONS: { value: ConfidentialityLevel; label: string }[] = [
+  { value: 'internal', label: 'ພາຍໃນພະແນກ' },
+  { value: 'public', label: 'ສາທາລະນະ (ອົງກອນ)' },
+  { value: 'confidential', label: 'ຄວາມລັບ' },
+  { value: 'restricted', label: 'ຈຳກັດສິດ' },
+];
 
 export const DocumentUploadScreen = () => {
   const [title, setTitle] = useState('');
-  const [file, setFile] = useState<any>(null);
+  const [description, setDescription] = useState('');
+  const [categories, setCategories] = useState<DocumentCategory[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const [confidentiality, setConfidentiality] = useState<ConfidentialityLevel>('internal');
+  const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const list = await documentsApi.getCategories();
+        setCategories(Array.isArray(list) ? list : []);
+      } catch {
+        // Optional category list
+      }
+    };
+    fetchCategories();
+  }, []);
 
   const pickFile = async () => {
     try {
       const res = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+        type: [
+          'application/pdf',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/vnd.ms-powerpoint',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'image/jpeg',
+          'image/png',
+        ],
       });
       if (!res.canceled && res.assets && res.assets.length > 0) {
-        setFile(res.assets[0]);
+        const picked = res.assets[0];
+        if (picked.size && picked.size > MAX_FILE_SIZE_BYTES) {
+          showAlert('ໄຟລ໌ໃຫຍ່ເກີນໄປ', 'ຂະໜາດໄຟລ໌ຕ້ອງບໍ່ເກີນ 10 MB');
+          return;
+        }
+        setFile(picked);
       }
     } catch {
-      Alert.alert('ຜິດພາດ', 'ບໍ່ສາມາດເລືອກໄຟລ໌ໄດ້');
+      showAlert('ຜິດພາດ', 'ບໍ່ສາມາດເລືອກໄຟລ໌ໄດ້');
     }
   };
 
-  const handleUpload = () => {
+  const handleUpload = async () => {
     if (!title.trim() || !file) {
-      Alert.alert('ແຈ້ງເຕືອນ', 'ກະລຸນາປ້ອນຫົວຂໍ້ ແລະ ເລືອກໄຟລ໌ເອກະສານ');
+      showAlert('ແຈ້ງເຕືອນ', 'ກະລຸນາປ້ອນຫົວຂໍ້ ແລະ ເລືອກໄຟລ໌ເອກະສານ');
       return;
     }
+
     setUploading(true);
-    setTimeout(() => {
+    try {
+      const formData = new FormData();
+      formData.append('title', title.trim());
+      if (description.trim()) {
+        formData.append('description', description.trim());
+      }
+      if (selectedCategoryId !== null) {
+        formData.append('category', String(selectedCategoryId));
+      }
+      formData.append('confidentiality', confidentiality);
+
+      if (Platform.OS === 'web' && file.file) {
+        formData.append('file', file.file);
+      } else {
+        formData.append('file', {
+          uri: file.uri,
+          name: file.name,
+          type: file.mimeType || 'application/octet-stream',
+        } as unknown as Blob);
+      }
+
+      await documentsApi.uploadDocument(formData);
+      showAlert('ສຳເລັດ', 'ອັບໂຫຼດເອກະສານຮຽບຮ້ອຍແລ້ວ');
+      setTitle('');
+      setDescription('');
+      setSelectedCategoryId(null);
+      setConfidentiality('internal');
+      setFile(null);
+    } catch (error: unknown) {
+      showAlert('ອັບໂຫຼດບໍ່ສຳເລັດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດອັບໂຫຼດເອກະສານໄດ້'));
+    } finally {
       setUploading(false);
-      Alert.alert('ສຳເລັດ', 'ອັບໂຫຼດເອກະສານຮຽບຮ້ອຍແລ້ວ');
-    }, 1000);
+    }
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Input
-        label="ຫົວຂໍ້ເອກະສານ"
+        label="ຫົວຂໍ້ເອກະສານ *"
         placeholder="ປ້ອນຫົວຂໍ້ເອກະສານ..."
         value={title}
         onChangeText={setTitle}
       />
 
+      <Input
+        label="ຄຳອະທິບາຍ"
+        placeholder="ລາຍລະອຽດເພີ່ມເຕີມ (ຖ້າມີ)..."
+        value={description}
+        onChangeText={setDescription}
+        multiline
+      />
+
+      {categories.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>ໝວດໝູ່</Text>
+          <View style={styles.chipsRow}>
+            {categories.map((cat) => {
+              const isSelected = selectedCategoryId === cat.id;
+              return (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[styles.chip, isSelected && styles.chipActive]}
+                  onPress={() => setSelectedCategoryId(isSelected ? null : cat.id)}
+                >
+                  <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                    {cat.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>ລະດັບການເຂົ້າເຖິງ</Text>
+        <View style={styles.chipsRow}>
+          {CONFIDENTIALITY_OPTIONS.map((opt) => {
+            const isSelected = confidentiality === opt.value;
+            return (
+              <TouchableOpacity
+                key={opt.value}
+                style={[styles.chip, isSelected && styles.chipActive]}
+                onPress={() => setConfidentiality(opt.value)}
+              >
+                <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       <TouchableOpacity style={styles.uploadBox} onPress={pickFile} activeOpacity={0.7}>
         <UploadCloud size={36} color={colors.primary} />
         <Text style={styles.uploadText}>
-          {file ? file.name : 'ກົດເພື່ອເລືອກໄຟລ໌ (PDF, DOCX)'}
+          {file ? file.name : 'ກົດເພື່ອເລືອກໄຟລ໌ (PDF, Office, PNG/JPG ≤ 10MB)'}
         </Text>
       </TouchableOpacity>
 
@@ -58,15 +189,52 @@ export const DocumentUploadScreen = () => {
         loading={uploading}
         style={styles.btn}
       />
-    </View>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
     backgroundColor: colors.background,
+  },
+  content: {
+    padding: 20,
+  },
+  section: {
+    marginBottom: 16,
+  },
+  sectionLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.text,
+    marginBottom: 8,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  chipText: {
+    fontSize: 13,
+    color: colors.textMuted,
+    fontWeight: '500',
+  },
+  chipTextActive: {
+    color: colors.surface,
+    fontWeight: '600',
   },
   uploadBox: {
     borderWidth: 1.5,
@@ -77,13 +245,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
-    marginVertical: 16,
+    marginVertical: 12,
   },
   uploadText: {
     fontSize: 14,
     color: colors.textMuted,
     marginTop: 8,
     textAlign: 'center',
+    lineHeight: 20,
   },
   btn: {
     marginTop: 8,
