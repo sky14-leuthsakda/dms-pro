@@ -11,8 +11,8 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BrandLogo } from '../../components/common/BrandLogo';
-import type { AuthStackParamList } from '../../navigation/AuthNavigator';
-import { colors } from '../../theme/colors';
+import type { AuthStackParamList } from '../../navigation/types';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 type LandingNavProp = NativeStackNavigationProp<AuthStackParamList, 'Landing'>;
 
@@ -176,8 +176,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-    paddingHorizontal: 24,
-    paddingVertical: 32,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xxl,
   },
   center: {
     flex: 1,
@@ -187,13 +187,13 @@ const styles = StyleSheet.create({
   logoStage: {
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: spacing.lg,
   },
   pulseRing: {
     position: 'absolute',
     width: 156,
     height: 156,
-    borderRadius: 78,
+    borderRadius: radii.pill,
     backgroundColor: colors.primaryLight,
     borderWidth: 1.5,
     borderColor: colors.border,
@@ -203,23 +203,22 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   tagline: {
+    ...textStyles.bodySemiBold,
     fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
+    color: colors.textPrimary,
     textAlign: 'center',
-    lineHeight: 24,
   },
   subTagline: {
+    ...textStyles.caption,
     fontSize: 13,
-    color: colors.textMuted,
+    color: colors.textSubtle,
     marginTop: 6,
     textAlign: 'center',
-    lineHeight: 20,
   },
   progressTrack: {
     width: 160,
     height: 4,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     backgroundColor: colors.border,
     overflow: 'hidden',
     marginTop: 28,
@@ -228,16 +227,17 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     backgroundColor: colors.primary,
-    borderRadius: 999,
+    borderRadius: radii.pill,
   },
   skipButton: {
     alignSelf: 'center',
     paddingHorizontal: 18,
-    paddingVertical: 8,
+    paddingVertical: spacing.sm,
   },
   skipText: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 22,
     color: colors.primary,
   },
 });

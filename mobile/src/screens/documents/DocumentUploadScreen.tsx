@@ -15,7 +15,7 @@ import { documentsApi } from '../../services/api/documents.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import { showAlert } from '../../services/alertHelper';
 import type { ConfidentialityLevel, DocumentCategory } from '../../types/document';
-import { colors } from '../../theme/colors';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB per PERMISSIONS_AND_SECURITY.md
 
@@ -41,7 +41,7 @@ export const DocumentUploadScreen = () => {
         const list = await documentsApi.getCategories();
         setCategories(Array.isArray(list) ? list : []);
       } catch {
-        // Optional category list
+        // Optional category selector remains hidden when categories are empty
       }
     };
     fetchCategories();
@@ -118,7 +118,11 @@ export const DocumentUploadScreen = () => {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
       <Input
         label="ຫົວຂໍ້ເອກະສານ *"
         placeholder="ປ້ອນຫົວຂໍ້ເອກະສານ..."
@@ -199,26 +203,27 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    padding: 20,
+    padding: spacing.lg,
   },
   section: {
-    marginBottom: 16,
+    marginBottom: spacing.base,
   },
   sectionLabel: {
+    fontFamily: fontFamilies.laoMedium,
     fontSize: 14,
-    fontWeight: '500',
-    color: colors.text,
-    marginBottom: 8,
+    lineHeight: 22,
+    color: colors.textPrimary,
+    marginBottom: spacing.sm,
   },
   chipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   chip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingVertical: 7,
-    borderRadius: 20,
+    borderRadius: radii.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -228,33 +233,34 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   chipText: {
+    fontFamily: fontFamilies.laoMedium,
     fontSize: 13,
-    color: colors.textMuted,
-    fontWeight: '500',
+    lineHeight: 20,
+    color: colors.textSubtle,
   },
   chipTextActive: {
-    color: colors.surface,
-    fontWeight: '600',
+    fontFamily: fontFamilies.laoSemiBold,
+    color: colors.onPrimary,
   },
   uploadBox: {
     borderWidth: 1.5,
     borderColor: colors.border,
     borderStyle: 'dashed',
-    borderRadius: 12,
+    borderRadius: radii.lg,
     padding: 28,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
-    marginVertical: 12,
+    marginVertical: spacing.md,
   },
   uploadText: {
+    ...textStyles.body,
     fontSize: 14,
-    color: colors.textMuted,
-    marginTop: 8,
+    color: colors.textSubtle,
+    marginTop: spacing.sm,
     textAlign: 'center',
-    lineHeight: 20,
   },
   btn: {
-    marginTop: 8,
+    marginTop: spacing.sm,
   },
 });

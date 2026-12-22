@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -19,18 +19,23 @@ import { extractApiErrorMessage } from '../../services/api/client';
 import { handleWebBlobAction } from '../../services/webFileHelper';
 import { showAlert } from '../../services/alertHelper';
 import type { DocumentCategory, DocumentTemplate } from '../../types/document';
-import { colors } from '../../theme/colors';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 export const TemplateListScreen = () => {
   const [templates, setTemplates] = useState<DocumentTemplate[]>([]);
   const [categories, setCategories] = useState<DocumentCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const loadingMoreRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -46,27 +51,66 @@ export const TemplateListScreen = () => {
       .catch(() => {});
   }, []);
 
-  const loadTemplates = useCallback(async () => {
-    try {
-      setErrorMessage(null);
-      const res = await templatesApi.getTemplates({
-        search: debouncedSearch || undefined,
-        category: selectedCategoryId || undefined,
-      });
-      setTemplates(res.results || []);
-    } catch (error: unknown) {
-      setTemplates([]);
-      setErrorMessage(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍການແບບຟອມໄດ້'));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [debouncedSearch, selectedCategoryId]);
+  const loadTemplates = useCallback(
+    async (targetPage = 1, append = false) => {
+      const seq = ++requestSeqRef.current;
+      if (!append) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        setPage(1);
+        setHasNextPage(false);
+      }
+      try {
+        setErrorMessage(null);
+        const res = await templatesApi.getTemplates({
+          search: debouncedSearch || undefined,
+          category: selectedCategoryId || undefined,
+          page: targetPage,
+        });
+        if (seq !== requestSeqRef.current) return;
+        const items = res.results || [];
+        setTemplates((prev) => {
+          if (!append) return items;
+          const seen = new Set(prev.map((x) => x.id));
+          return [...prev, ...items.filter((x) => !seen.has(x.id))];
+        });
+        setPage(targetPage);
+        setHasNextPage(Boolean(res.next));
+      } catch (error: unknown) {
+        if (seq !== requestSeqRef.current) return;
+        if (!append) {
+          setTemplates([]);
+        }
+        setErrorMessage(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍການແບບຟອມໄດ້'));
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+          loadingMoreRef.current = false;
+        }
+      }
+    },
+    [debouncedSearch, selectedCategoryId]
+  );
 
   useEffect(() => {
     setLoading(true);
-    loadTemplates();
+    loadTemplates(1, false);
   }, [loadTemplates]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadTemplates(1, false);
+  };
+
+  const onEndReached = () => {
+    if (!loadingMoreRef.current && !loadingMore && hasNextPage && !loading && !refreshing) {
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+      loadTemplates(page + 1, true);
+    }
+  };
 
   const handleDownload = async (template: DocumentTemplate) => {
     if (Platform.OS !== 'web') {
@@ -98,13 +142,17 @@ export const TemplateListScreen = () => {
           placeholder="ຄົ້ນຫາແບບຟອມ..."
           value={search}
           onChangeText={setSearch}
-          style={styles.searchInput}
+          containerStyle={styles.searchInput}
         />
       </View>
 
       {categories.length > 0 && (
         <View style={styles.chipsContainer}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsScroll}
+          >
             <TouchableOpacity
               style={[styles.chip, selectedCategoryId === null && styles.chipActive]}
               onPress={() => setSelectedCategoryId(null)}
@@ -136,22 +184,27 @@ export const TemplateListScreen = () => {
       ) : errorMessage ? (
         <View style={styles.center}>
           <Text style={styles.errorText}>{errorMessage}</Text>
-          <Button title="ລອງໃໝ່" onPress={loadTemplates} />
+          <Button
+            title="ລອງໃໝ່"
+            onPress={() => {
+              setLoading(true);
+              loadTemplates(1, false);
+            }}
+          />
         </View>
       ) : (
         <FlatList
           data={templates}
           keyExtractor={(item) => item.id.toString()}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                loadTemplates();
-              }}
-            />
-          }
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          onEndReached={onEndReached}
+          onEndReachedThreshold={0.4}
           contentContainerStyle={styles.list}
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator size="small" color={colors.primary} style={styles.footerLoader} />
+            ) : undefined
+          }
           ListEmptyComponent={
             <View style={styles.center}>
               <Text style={styles.emptyText}>ບໍ່ພົບແບບຟອມໃນຂອບເຂດນີ້</Text>
@@ -203,23 +256,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   searchBar: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: spacing.base,
+    paddingTop: spacing.md,
   },
   searchInput: {
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   chipsContainer: {
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
   },
   chipsScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
+    paddingHorizontal: spacing.base,
+    gap: spacing.sm,
   },
   chip: {
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -229,41 +282,47 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   chipText: {
+    fontFamily: fontFamilies.laoMedium,
     fontSize: 13,
-    color: colors.textMuted,
-    fontWeight: '500',
+    lineHeight: 20,
+    color: colors.textSubtle,
   },
   chipTextActive: {
-    color: colors.surface,
-    fontWeight: '600',
+    fontFamily: fontFamilies.laoSemiBold,
+    color: colors.onPrimary,
   },
   list: {
-    padding: 16,
+    padding: spacing.base,
     flexGrow: 1,
   },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: spacing.xl,
   },
   emptyText: {
+    ...textStyles.body,
     fontSize: 14,
-    color: colors.textMuted,
+    color: colors.textSubtle,
   },
   errorText: {
+    ...textStyles.body,
     fontSize: 14,
     color: colors.danger,
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: spacing.md,
+  },
+  footerLoader: {
+    marginVertical: spacing.md,
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: radii.lg,
     padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
   cardTop: {
     flexDirection: 'row',
@@ -272,45 +331,44 @@ const styles = StyleSheet.create({
   iconBox: {
     width: 42,
     height: 42,
-    borderRadius: 8,
+    borderRadius: radii.sm,
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: spacing.md,
   },
   cardInfo: {
     flex: 1,
   },
   title: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
-    lineHeight: 22,
+    ...textStyles.bodySemiBold,
+    color: colors.textPrimary,
   },
   meta: {
-    fontSize: 12,
-    color: colors.textMuted,
+    ...textStyles.caption,
+    color: colors.textSubtle,
     marginTop: 2,
   },
   desc: {
+    ...textStyles.body,
     fontSize: 13,
     color: colors.textSecondary,
     marginTop: 10,
-    lineHeight: 20,
   },
   downloadBtn: {
-    marginTop: 12,
+    marginTop: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: radii.sm,
     backgroundColor: colors.primaryLight,
   },
   downloadText: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 13,
-    fontWeight: '600',
+    lineHeight: 20,
     color: colors.primary,
   },
 });

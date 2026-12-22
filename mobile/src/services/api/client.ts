@@ -57,12 +57,21 @@ const refreshAccessToken = async (): Promise<string | null> => {
   }
 };
 
-// Attach Bearer access token automatically on every request
+// Attach Bearer access token automatically and preserve multipart boundary on FormData requests
 apiClient.interceptors.request.use(async (config) => {
   const token = await storage.getToken();
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    if (typeof config.headers?.delete === 'function') {
+      config.headers.delete('Content-Type');
+    } else if (config.headers) {
+      delete config.headers['Content-Type'];
+    }
+  }
+
   return config;
 });
 

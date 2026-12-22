@@ -31,3 +31,48 @@ export interface ApiErrorEnvelope {
   };
   detail?: string;
 }
+
+export interface UpdateProfilePayload {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword?: string;
+}
+
+export interface PasswordResetRequestPayload {
+  email: string;
+}
+
+export interface PasswordResetConfirmPayload {
+  uid: string;
+  token: string;
+  newPassword: string;
+  confirmPassword?: string;
+}
+
+export interface Setup2FAResponse {
+  isEnabled: boolean;
+  secretKey: string | null;
+  otpauthUri: string | null;
+  qrCodeBase64: string | null;
+}
+
+export interface Confirm2FAResponse {
+  isEnabled: boolean;
+  success: boolean;
+}
+
+export interface Disable2FAPayload {
+  password: string;
+  code?: string;
+}
+
+export interface SuccessMessageResponse {
+  success: boolean;
+  message: string;
+}

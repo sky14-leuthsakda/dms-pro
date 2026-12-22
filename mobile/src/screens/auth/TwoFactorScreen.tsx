@@ -7,8 +7,8 @@ import { useAuth } from '../../context/AuthContext';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { extractApiErrorMessage } from '../../services/api/client';
-import type { AuthStackParamList } from '../../navigation/AuthNavigator';
-import { colors } from '../../theme/colors';
+import type { AuthStackParamList } from '../../navigation/types';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 type TwoFactorRouteProp = RouteProp<AuthStackParamList, 'TwoFactor'>;
 type TwoFactorNavProp = NativeStackNavigationProp<AuthStackParamList, 'TwoFactor'>;
@@ -81,43 +81,45 @@ export const TwoFactorScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 24,
+    padding: spacing.xl,
     justifyContent: 'center',
     backgroundColor: colors.background,
   },
   title: {
+    ...textStyles.h1,
     fontSize: 22,
-    fontWeight: '700',
-    color: colors.text,
+    color: colors.textPrimary,
     textAlign: 'center',
   },
   desc: {
+    ...textStyles.body,
     fontSize: 14,
-    color: colors.textMuted,
+    color: colors.textSubtle,
     textAlign: 'center',
-    marginVertical: 12,
-    lineHeight: 22,
+    marginVertical: spacing.md,
   },
   errorBanner: {
     backgroundColor: colors.dangerLight,
     borderWidth: 1,
     borderColor: colors.danger,
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: radii.sm,
+    padding: spacing.md,
     marginBottom: 14,
   },
   errorText: {
+    ...textStyles.caption,
     fontSize: 13,
     color: colors.danger,
     textAlign: 'center',
-    lineHeight: 20,
   },
   input: {
+    fontFamily: fontFamilies.latinBold,
     textAlign: 'center',
     fontSize: 24,
+    lineHeight: 32,
     letterSpacing: 8,
   },
   backButton: {
-    marginTop: 12,
+    marginTop: spacing.md,
   },
 });

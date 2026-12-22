@@ -11,7 +11,7 @@ import {
   Platform,
   Pressable,
 } from 'react-native';
-import { colors } from '../../theme/colors';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -163,11 +163,12 @@ export const Input: React.FC<InputProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 16,
+    marginBottom: spacing.base,
   },
   label: {
+    fontFamily: fontFamilies.laoMedium,
     fontSize: 14,
-    fontWeight: '500',
+    lineHeight: 22,
     color: colors.text,
     marginBottom: 6,
   },
@@ -178,9 +179,9 @@ const styles = StyleSheet.create({
     height: 48,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: 15,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    ...textStyles.body,
     backgroundColor: colors.surface,
     color: colors.text,
   },
@@ -190,8 +191,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
     backgroundColor: colors.surface,
   },
   inputActive: {
@@ -206,7 +207,7 @@ const styles = StyleSheet.create({
   inputInner: {
     flex: 1,
     height: '100%',
-    fontSize: 15,
+    ...textStyles.body,
     color: colors.text,
   },
   rightAccessory: {
@@ -218,8 +219,8 @@ const styles = StyleSheet.create({
     borderColor: colors.danger,
   },
   errorText: {
-    fontSize: 12,
+    ...textStyles.caption,
     color: colors.danger,
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
 });

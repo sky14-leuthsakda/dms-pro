@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
 import type { LoginResponse, User } from '../types/auth';
 import { storage } from '../services/storage';
 import { authApi } from '../services/api/auth.api';
@@ -6,6 +7,7 @@ import { setUnauthorizedHandler } from '../services/api/client';
 
 interface AuthContextType {
   user: User | null;
+  avatarVersion: number;
   isLoading: boolean;
   login: (identifier: string, password: string) => Promise<LoginResponse>;
   verify2fa: (tempToken: string, code: string) => Promise<void>;
@@ -17,11 +19,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [avatarVersion, setAvatarVersion] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setUser(null);
+      setAvatarVersion(0);
     });
     return () => setUnauthorizedHandler(null);
   }, []);
@@ -35,8 +39,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await storage.saveUser(profile);
           setUser(profile);
         }
-      } catch {
-        await storage.clearAll();
+      } catch (err) {
+        if (
+          axios.isAxiosError(err) &&
+          (err.response?.status === 401 || err.response?.status === 403)
+        ) {
+          await storage.clearAll();
+        } else {
+          const cachedUser = await storage.getUser<User>();
+          if (cachedUser) {
+            setUser(cachedUser);
+          }
+        }
       } finally {
         setIsLoading(false);
       }
@@ -52,6 +66,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await storage.saveTokens(res.tokens);
     await storage.saveUser(res.user);
     setUser(res.user);
+    setAvatarVersion((v) => v + 1);
   }, []);
 
   const login = useCallback(
@@ -77,6 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const profile = await authApi.getMe();
     await storage.saveUser(profile);
     setUser(profile);
+    setAvatarVersion((v) => v + 1);
   }, []);
 
   const logout = useCallback(async (): Promise<void> => {
@@ -84,10 +100,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await authApi.logout(refreshToken);
     await storage.clearAll();
     setUser(null);
+    setAvatarVersion(0);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, verify2fa, refreshProfile, logout }}>
+    <AuthContext.Provider
+      value={{ user, avatarVersion, isLoading, login, verify2fa, refreshProfile, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

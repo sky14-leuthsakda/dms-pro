@@ -16,8 +16,8 @@ import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { extractApiErrorMessage } from '../../services/api/client';
-import type { AuthStackParamList } from '../../navigation/AuthNavigator';
-import { colors } from '../../theme/colors';
+import type { AuthStackParamList } from '../../navigation/types';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 type LoginNavProp = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
 
@@ -85,6 +85,7 @@ export const LoginScreen = () => {
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!showPassword}
+            containerStyle={styles.passwordInput}
             leftIcon={<KeyRound size={18} color={colors.textMuted} />}
             rightAccessory={
               <TouchableOpacity
@@ -100,6 +101,14 @@ export const LoginScreen = () => {
               </TouchableOpacity>
             }
           />
+
+          <TouchableOpacity
+            style={styles.forgotLink}
+            onPress={() => navigation.navigate('ForgotPassword')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.forgotLinkText}>ລືມລະຫັດຜ່ານ?</Text>
+          </TouchableOpacity>
 
           <Button
             title="ເຂົ້າສູ່ລະບົບ"
@@ -121,30 +130,31 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 24,
+    padding: spacing.xl,
   },
   header: {
     alignItems: 'center',
-    marginBottom: 36,
+    marginBottom: spacing.xxl,
   },
   appTitle: {
+    fontFamily: fontFamilies.latinBold,
     fontSize: 28,
-    fontWeight: '700',
+    lineHeight: 36,
     color: colors.primary,
     letterSpacing: 1,
     marginTop: 14,
   },
   subtitle: {
+    ...textStyles.body,
     fontSize: 14,
-    color: colors.textMuted,
+    color: colors.textSubtle,
     marginTop: 6,
     textAlign: 'center',
-    lineHeight: 22,
   },
   form: {
     backgroundColor: colors.surface,
-    padding: 20,
-    borderRadius: 12,
+    padding: spacing.lg,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -152,16 +162,30 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerLight,
     borderWidth: 1,
     borderColor: colors.danger,
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: radii.sm,
+    padding: spacing.md,
     marginBottom: 14,
   },
   errorText: {
+    ...textStyles.caption,
     fontSize: 13,
     color: colors.danger,
+  },
+  passwordInput: {
+    marginBottom: spacing.sm,
+  },
+  forgotLink: {
+    alignSelf: 'flex-end',
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  forgotLinkText: {
+    fontFamily: fontFamilies.laoSemiBold,
+    fontSize: 13,
     lineHeight: 20,
+    color: colors.primary,
   },
   submitButton: {
-    marginTop: 8,
+    marginTop: spacing.xs,
   },
 });

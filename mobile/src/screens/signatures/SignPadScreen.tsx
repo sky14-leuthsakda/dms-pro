@@ -9,11 +9,13 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
+import axios from 'axios';
 import * as DocumentPicker from 'expo-document-picker';
 import { Check, Upload } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
+import { ProtectedImage } from '../../components/common/ProtectedImage';
 import { signaturesApi, type SignDocumentPayload } from '../../services/api/signatures.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import { showAlert } from '../../services/alertHelper';
@@ -22,10 +24,27 @@ import type {
   PersonalSignature,
   SavedSignature,
 } from '../../types/document';
-import type { SignatureStackParamList } from '../../navigation/AppNavigator';
-import { colors } from '../../theme/colors';
+import type { SignatureStackParamList } from '../../navigation/types';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 type SignPadRouteProp = RouteProp<SignatureStackParamList, 'SignPad'>;
+
+const MAX_SIGNATURE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB limit per V1_CONTRACT.md
+const ALLOWED_IMAGE_MIME = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+const ALLOWED_IMAGE_EXT = /\.(png|jpe?g|webp)$/i;
+
+const isValidImageAsset = (asset: DocumentPicker.DocumentPickerAsset): boolean => {
+  const mime = asset.mimeType?.toLowerCase();
+  if (mime) {
+    if (ALLOWED_IMAGE_MIME.includes(mime)) {
+      return true;
+    }
+    if (mime !== 'application/octet-stream') {
+      return false;
+    }
+  }
+  return Boolean(asset.name && ALLOWED_IMAGE_EXT.test(asset.name));
+};
 
 const blobToDataUrl = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -66,38 +85,86 @@ export const SignPadScreen = () => {
 
   useEffect(() => {
     const loadOptions = async () => {
-      try {
-        setOptionsError(null);
-        const [personalRes, savedRes, stampsRes] = await Promise.all([
-          signaturesApi.getPersonalSignatures(),
-          signaturesApi.getSavedSignature().catch(() => null),
-          isPrivilegedRole
-            ? signaturesApi.getStamps().catch(() => ({ results: [] as OrganizationStamp[] }))
-            : Promise.resolve({ results: [] as OrganizationStamp[] }),
-        ]);
+      setOptionsError(null);
+      const loadErrors: string[] = [];
 
-        const pList = personalRes.results || [];
+      const [personalSettled, savedSettled, stampsSettled] = await Promise.allSettled([
+        signaturesApi.getPersonalSignatures(),
+        signaturesApi.getSavedSignature(),
+        isPrivilegedRole ? signaturesApi.getStamps() : Promise.resolve(null),
+      ]);
+
+      let pList: PersonalSignature[] = [];
+      if (personalSettled.status === 'fulfilled') {
+        pList = personalSettled.value.results || [];
         setPersonalSignatures(pList);
-        setSavedSignature(savedRes);
-        setStamps(stampsRes.results || []);
-
-        const defaultSig = pList.find((s) => s.isDefault) || pList[0];
-        if (defaultSig) {
-          setSelectedMode('personal');
-          setSelectedPersonalId(defaultSig.id);
-          if (defaultSig.title) setSignerTitle(defaultSig.title);
-        } else if (savedRes) {
-          setSelectedMode('saved');
-          if (savedRes.title) setSignerTitle(savedRes.title);
-        } else {
-          setSelectedMode('upload');
-        }
-      } catch (error: unknown) {
-        setOptionsError(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍເຊັນທີ່ບັນທຶກໄວ້ໄດ້'));
-        setSelectedMode('upload');
-      } finally {
-        setLoadingOptions(false);
+      } else {
+        setPersonalSignatures([]);
+        loadErrors.push(
+          extractApiErrorMessage(
+            personalSettled.reason,
+            'ບໍ່ສາມາດໂຫຼດລາຍເຊັນສ່ວນຕົວໄດ້'
+          )
+        );
       }
+
+      let savedSig: SavedSignature | null = null;
+      if (savedSettled.status === 'fulfilled') {
+        savedSig = savedSettled.value;
+        setSavedSignature(savedSig);
+      } else {
+        setSavedSignature(null);
+        const isNotFound =
+          axios.isAxiosError(savedSettled.reason) &&
+          savedSettled.reason.response?.status === 404;
+        if (!isNotFound) {
+          loadErrors.push(
+            extractApiErrorMessage(
+              savedSettled.reason,
+              'ບໍ່ສາມາດໂຫຼດລາຍເຊັນທີ່ບັນທຶກໄວ້ໄດ້'
+            )
+          );
+        }
+      }
+
+      if (isPrivilegedRole) {
+        if (stampsSettled.status === 'fulfilled' && stampsSettled.value) {
+          setStamps(stampsSettled.value.results || []);
+        } else if (stampsSettled.status === 'rejected') {
+          setStamps([]);
+          const isForbidden =
+            axios.isAxiosError(stampsSettled.reason) &&
+            stampsSettled.reason.response?.status === 403;
+          if (!isForbidden) {
+            loadErrors.push(
+              extractApiErrorMessage(
+                stampsSettled.reason,
+                'ບໍ່ສາມາດໂຫຼດລາຍການຕາຈຳອົງກອນໄດ້'
+              )
+            );
+          }
+        }
+      } else {
+        setStamps([]);
+      }
+
+      if (loadErrors.length > 0) {
+        setOptionsError(loadErrors.join('\n'));
+      }
+
+      const defaultSig = pList.find((s) => s.isDefault) || pList[0];
+      if (defaultSig) {
+        setSelectedMode('personal');
+        setSelectedPersonalId(defaultSig.id);
+        if (defaultSig.title) setSignerTitle(defaultSig.title);
+      } else if (savedSig) {
+        setSelectedMode('saved');
+        if (savedSig.title) setSignerTitle(savedSig.title);
+      } else {
+        setSelectedMode('upload');
+      }
+
+      setLoadingOptions(false);
     };
 
     loadOptions();
@@ -112,7 +179,21 @@ export const SignPadScreen = () => {
         return;
       }
       const asset = res.assets[0];
+      if (!isValidImageAsset(asset)) {
+        showAlert('ໄຟລ໌ບໍ່ຖືກຕ້ອງ', 'ຮອງຮັບສະເພາະໄຟລ໌ຮູບພາບ PNG, JPEG ຫຼື WEBP ເທົ່ານັ້ນ');
+        return;
+      }
+      if (asset.size && asset.size > MAX_SIGNATURE_SIZE_BYTES) {
+        showAlert('ໄຟລ໌ໃຫຍ່ເກີນໄປ', 'ຂະໜາດຮູບພາບລາຍເຊັນຕ້ອງບໍ່ເກີນ 5 MB');
+        return;
+      }
+
       const blob = asset.file ? asset.file : await (await fetch(asset.uri)).blob();
+      if (blob.size > MAX_SIGNATURE_SIZE_BYTES) {
+        showAlert('ໄຟລ໌ໃຫຍ່ເກີນໄປ', 'ຂະໜາດຮູບພາບລາຍເຊັນຕ້ອງບໍ່ເກີນ 5 MB');
+        return;
+      }
+
       const dataUrl = await blobToDataUrl(blob);
       setUploadedDataUrl(dataUrl);
       setUploadedFileName(asset.name);
@@ -153,7 +234,7 @@ export const SignPadScreen = () => {
       const res = await signaturesApi.signDocument(requestId, payload);
       showAlert(
         'ເຊັນສຳເລັດ',
-        `ເອກະສານຖືກເຊັນແລ້ວ (Certificate: ${res.signature.certificateId})`,
+        `ເອກະສານຖືກເຊັນແລ້ວ (ລະຫັດໃບຢັ້ງຢືນ: ${res.signature.certificateId})`,
         () => navigation.goBack()
       );
     } catch (error: unknown) {
@@ -172,7 +253,11 @@ export const SignPadScreen = () => {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.infoCard}>
         <Text style={styles.docTitle}>{documentTitle}</Text>
         {Boolean(requesterName) && (
@@ -201,6 +286,14 @@ export const SignPadScreen = () => {
               if (sig.title) setSignerTitle(sig.title);
             }}
           >
+            {Boolean(sig.imageUrl) && (
+              <ProtectedImage
+                uri={sig.imageUrl}
+                style={styles.previewImage}
+                containerStyle={styles.previewThumb}
+                resizeMode="contain"
+              />
+            )}
             <View style={styles.optionTextWrap}>
               <Text style={styles.optionTitle}>{sig.name}</Text>
               {Boolean(sig.title) && <Text style={styles.optionSub}>{sig.title}</Text>}
@@ -234,7 +327,9 @@ export const SignPadScreen = () => {
       >
         <Upload size={18} color={colors.primary} />
         <Text style={styles.uploadOptionText}>
-          {uploadedFileName ? `ເລືອກແລ້ວ: ${uploadedFileName}` : 'ອັບໂຫຼດຮູບລາຍເຊັນ (PNG/JPEG)'}
+          {uploadedFileName
+            ? `ເລືອກແລ້ວ: ${uploadedFileName}`
+            : 'ອັບໂຫຼດຮູບລາຍເຊັນ (PNG/JPEG/WEBP ≤ 5MB)'}
         </Text>
       </TouchableOpacity>
 
@@ -249,6 +344,14 @@ export const SignPadScreen = () => {
                 style={[styles.optionCard, isSelected && styles.optionCardActive]}
                 onPress={() => setSelectedStampId(isSelected ? null : stamp.id)}
               >
+                {Boolean(stamp.imageUrl) && (
+                  <ProtectedImage
+                    uri={stamp.imageUrl}
+                    style={styles.previewImage}
+                    containerStyle={styles.previewThumb}
+                    resizeMode="contain"
+                  />
+                )}
                 <View style={styles.optionTextWrap}>
                   <Text style={styles.optionTitle}>{stamp.name}</Text>
                   <Text style={styles.optionSub}>
@@ -293,7 +396,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    padding: 16,
+    padding: spacing.base,
   },
   center: {
     flex: 1,
@@ -304,37 +407,39 @@ const styles = StyleSheet.create({
   infoCard: {
     backgroundColor: colors.surface,
     padding: 14,
-    borderRadius: 10,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 16,
+    marginBottom: spacing.base,
   },
   docTitle: {
+    ...textStyles.bodySemiBold,
     fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
-    lineHeight: 23,
+    color: colors.textPrimary,
   },
   meta: {
+    ...textStyles.caption,
     fontSize: 13,
-    color: colors.textMuted,
-    marginTop: 4,
+    color: colors.textSubtle,
+    marginTop: spacing.xs,
   },
   sectionTitle: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 14,
-    fontWeight: '700',
-    color: colors.text,
-    marginBottom: 8,
+    lineHeight: 22,
+    color: colors.textPrimary,
+    marginBottom: spacing.sm,
   },
   errorBanner: {
     backgroundColor: colors.dangerLight,
     borderWidth: 1,
     borderColor: colors.danger,
-    borderRadius: 8,
+    borderRadius: radii.sm,
     padding: 10,
     marginBottom: 10,
   },
   errorBannerText: {
+    ...textStyles.caption,
     fontSize: 13,
     color: colors.danger,
   },
@@ -343,53 +448,69 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: colors.surface,
-    padding: 12,
-    borderRadius: 10,
+    padding: spacing.md,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 8,
+    marginBottom: spacing.sm,
+    gap: 10,
   },
   optionCardActive: {
     borderColor: colors.primary,
     backgroundColor: colors.primaryLight,
   },
+  previewThumb: {
+    width: 48,
+    height: 36,
+    borderRadius: radii.sm,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  previewImage: {
+    width: 48,
+    height: 36,
+  },
   optionTextWrap: {
     flex: 1,
-    marginRight: 8,
+    marginRight: spacing.sm,
   },
   optionTitle: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
+    lineHeight: 22,
+    color: colors.textPrimary,
   },
   optionSub: {
-    fontSize: 12,
-    color: colors.textMuted,
+    ...textStyles.caption,
+    color: colors.textSubtle,
     marginTop: 2,
   },
   uploadOption: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 10,
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: colors.primary,
     backgroundColor: colors.surface,
-    marginBottom: 16,
+    marginBottom: spacing.base,
   },
   uploadOptionText: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 22,
     color: colors.primary,
   },
   stampSection: {
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
   submitBtn: {
-    marginTop: 4,
-    marginBottom: 24,
+    marginTop: spacing.xs,
+    marginBottom: spacing.xl,
   },
 });

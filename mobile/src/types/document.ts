@@ -209,3 +209,53 @@ export interface DashboardSummary {
   pendingSignatureRequests: SignatureRequest[];
   recentNotifications: NotificationItem[];
 }
+
+export type AuditLogAction =
+  | 'upload'
+  | 'edit'
+  | 'delete'
+  | 'restore'
+  | 'perm_delete'
+  | 'download'
+  | 'preview'
+  | 'share'
+  | 'comment'
+  | 'sign'
+  | 'decline'
+  | 'login'
+  | 'logout'
+  | string;
+
+export interface AuditLogItem {
+  id: number;
+  user: DocumentAuthor | null;
+  action: AuditLogAction;
+  actionDisplay?: string;
+  documentId?: number | null;
+  documentTitle?: string | null;
+  description: string;
+  ipAddress?: string | null;
+  createdAt: string;
+}
+
+export interface UpdateDocumentPayload {
+  title?: string;
+  description?: string;
+  category?: number | string | null;
+  status?: DocumentStatus;
+  confidentiality?: ConfidentialityLevel;
+  tags?: number[];
+  versionNote?: string;
+}
+
+export interface DocumentSharePayload {
+  allowDownload: boolean;
+  expiresInDays?: number | null;
+}
+
+export interface DocumentShareResponse {
+  token: string;
+  sharePath: string;
+  allowDownload: boolean;
+  expiresAt: string | null;
+}

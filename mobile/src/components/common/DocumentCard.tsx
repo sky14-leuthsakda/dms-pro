@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { FileText, ChevronRight, PenTool, Star } from 'lucide-react-native';
 import type { DocumentItem, DocumentStatus } from '../../types/document';
-import { colors } from '../../theme/colors';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 interface DocumentCardProps {
   document: DocumentItem;
@@ -18,7 +18,7 @@ const getStatusStyle = (status: DocumentStatus) => {
     case 'archived':
     case 'draft':
     default:
-      return { bg: colors.background, text: colors.textMuted };
+      return { bg: colors.background, text: colors.textSubtle };
   }
 };
 
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 14,
     backgroundColor: colors.surface,
-    borderRadius: 10,
+    borderRadius: radii.md,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: colors.border,
@@ -84,11 +84,11 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 44,
     height: 44,
-    borderRadius: 8,
+    borderRadius: radii.sm,
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: spacing.md,
   },
   content: {
     flex: 1,
@@ -101,14 +101,12 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
+    ...textStyles.bodySemiBold,
     color: colors.text,
-    lineHeight: 22,
   },
   subtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
+    ...textStyles.caption,
+    color: colors.textSubtle,
   },
   badgesRow: {
     flexDirection: 'row',
@@ -119,20 +117,21 @@ const styles = StyleSheet.create({
   badge: {
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: radii.sm,
   },
   badgeText: {
-    fontSize: 11,
-    fontWeight: '600',
+    ...textStyles.badge,
   },
   categoryBadge: {
     backgroundColor: colors.background,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: radii.sm,
   },
   categoryText: {
+    fontFamily: fontFamilies.laoRegular,
     fontSize: 11,
+    lineHeight: 18,
     color: colors.textSecondary,
   },
   signBadge: {
@@ -142,11 +141,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warningLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: radii.sm,
   },
   signBadgeText: {
-    fontSize: 11,
+    ...textStyles.badge,
     color: colors.warning,
-    fontWeight: '600',
   },
 });

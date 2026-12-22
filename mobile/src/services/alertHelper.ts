@@ -1,11 +1,41 @@
 import { Alert, Platform } from 'react-native';
 
+export interface DialogRequest {
+  kind: 'alert' | 'confirm';
+  title: string;
+  message: string;
+  confirmText: string;
+  cancelText?: string;
+  destructive?: boolean;
+  onConfirm?: () => void;
+}
+
+type DialogPresenter = (request: DialogRequest) => void;
+
 interface WebDialogRuntime {
   alert?: (message?: string) => void;
   confirm?: (message?: string) => boolean;
 }
 
+let activePresenter: DialogPresenter | null = null;
+
+/** Register the mounted AppDialogHost presenter for in-app modal dialogs. */
+export const registerDialogPresenter = (presenter: DialogPresenter | null): void => {
+  activePresenter = presenter;
+};
+
 export const showAlert = (title: string, message: string, onOk?: () => void): void => {
+  if (activePresenter) {
+    activePresenter({
+      kind: 'alert',
+      title,
+      message,
+      confirmText: 'ຕົກລົງ',
+      onConfirm: onOk,
+    });
+    return;
+  }
+
   if (Platform.OS === 'web') {
     const runtime = globalThis as unknown as WebDialogRuntime;
     runtime.alert?.(`${title}\n\n${message}`);
@@ -23,6 +53,19 @@ export const showConfirm = (
   onConfirm: () => void,
   destructive = false
 ): void => {
+  if (activePresenter) {
+    activePresenter({
+      kind: 'confirm',
+      title,
+      message,
+      confirmText,
+      cancelText: 'ຍົກເລີກ',
+      destructive,
+      onConfirm,
+    });
+    return;
+  }
+
   if (Platform.OS === 'web') {
     const runtime = globalThis as unknown as WebDialogRuntime;
     const accepted = runtime.confirm?.(`${title}\n\n${message}`);

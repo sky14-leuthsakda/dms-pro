@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,17 +7,19 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  Modal,
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PenTool, Clock, XCircle, CheckCircle2 } from 'lucide-react-native';
 import { Button } from '../../components/common/Button';
+import { Input } from '../../components/common/Input';
 import { signaturesApi } from '../../services/api/signatures.api';
 import { extractApiErrorMessage } from '../../services/api/client';
-import { showAlert, showConfirm } from '../../services/alertHelper';
+import { showAlert } from '../../services/alertHelper';
 import type { SignatureRequest } from '../../types/document';
-import type { SignatureStackParamList } from '../../navigation/AppNavigator';
-import { colors } from '../../theme/colors';
+import type { SignatureStackParamList } from '../../navigation/types';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 type SignatureListNavProp = NativeStackNavigationProp<SignatureStackParamList, 'SignatureList'>;
 type SignatureTab = 'pending' | 'sent';
@@ -28,57 +30,98 @@ export const SignatureListScreen = () => {
   const [items, setItems] = useState<SignatureRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const loadingMoreRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
-  const loadSignatures = useCallback(async () => {
-    try {
-      setErrorMessage(null);
-      const res =
-        activeTab === 'pending'
-          ? await signaturesApi.getPendingSignatures()
-          : await signaturesApi.getSentSignatures();
-      setItems(res.results || []);
-    } catch (error: unknown) {
-      setItems([]);
-      setErrorMessage(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍການຄຳຂໍເຊັນໄດ້'));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [activeTab]);
+  const [declineTarget, setDeclineTarget] = useState<SignatureRequest | null>(null);
+  const [declineReason, setDeclineReason] = useState('');
+  const [declining, setDeclining] = useState(false);
 
-  useEffect(() => {
-    setLoading(true);
-    loadSignatures();
-  }, [loadSignatures]);
+  const loadSignatures = useCallback(
+    async (targetPage = 1, append = false) => {
+      const seq = ++requestSeqRef.current;
+      if (!append) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        setPage(1);
+        setHasNextPage(false);
+      }
+      try {
+        setErrorMessage(null);
+        const res =
+          activeTab === 'pending'
+            ? await signaturesApi.getPendingSignatures(targetPage)
+            : await signaturesApi.getSentSignatures(targetPage);
+        if (seq !== requestSeqRef.current) return;
+        const nextItems = res.results || [];
+        setItems((prev) => {
+          if (!append) return nextItems;
+          const seen = new Set(prev.map((x) => x.id));
+          return [...prev, ...nextItems.filter((x) => !seen.has(x.id))];
+        });
+        setPage(targetPage);
+        setHasNextPage(Boolean(res.next));
+      } catch (error: unknown) {
+        if (seq !== requestSeqRef.current) return;
+        if (!append) {
+          setItems([]);
+        }
+        setErrorMessage(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍການຄຳຂໍເຊັນໄດ້'));
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+          loadingMoreRef.current = false;
+        }
+      }
+    },
+    [activeTab]
+  );
 
   useFocusEffect(
     useCallback(() => {
-      loadSignatures();
+      setLoading(true);
+      loadSignatures(1, false);
     }, [loadSignatures])
   );
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadSignatures();
+    loadSignatures(1, false);
   };
 
-  const handleDecline = (item: SignatureRequest) => {
-    showConfirm(
-      'ປະຕິເສດການເຊັນ',
-      `ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການປະຕິເສດເອກະສານ "${item.document.title}"?`,
-      'ຢືນຢັນປະຕິເສດ',
-      async () => {
-        try {
-          await signaturesApi.declineSignature(item.id);
-          showAlert('ສຳເລັດ', 'ປະຕິເສດຄຳຂໍເຊັນແລ້ວ');
-          loadSignatures();
-        } catch (error: unknown) {
-          showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດປະຕິເສດໄດ້'));
-        }
-      },
-      true
-    );
+  const onEndReached = () => {
+    if (!loadingMoreRef.current && !loadingMore && hasNextPage && !loading && !refreshing) {
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+      loadSignatures(page + 1, true);
+    }
+  };
+
+  const openDeclineModal = (item: SignatureRequest) => {
+    setDeclineTarget(item);
+    setDeclineReason('');
+  };
+
+  const handleConfirmDecline = async () => {
+    if (!declineTarget) return;
+    setDeclining(true);
+    try {
+      await signaturesApi.declineSignature(declineTarget.id, declineReason.trim());
+      setDeclineTarget(null);
+      setDeclineReason('');
+      showAlert('ສຳເລັດ', 'ປະຕິເສດຄຳຂໍເຊັນແລ້ວ');
+      loadSignatures(1, false);
+    } catch (error: unknown) {
+      showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດປະຕິເສດໄດ້'));
+    } finally {
+      setDeclining(false);
+    }
   };
 
   const renderStatusBadge = (item: SignatureRequest) => {
@@ -140,14 +183,27 @@ export const SignatureListScreen = () => {
       ) : errorMessage ? (
         <View style={styles.center}>
           <Text style={styles.errorText}>{errorMessage}</Text>
-          <Button title="ລອງໃໝ່" onPress={loadSignatures} />
+          <Button
+            title="ລອງໃໝ່"
+            onPress={() => {
+              setLoading(true);
+              loadSignatures(1, false);
+            }}
+          />
         </View>
       ) : (
         <FlatList
           data={items}
           keyExtractor={(item) => item.id.toString()}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          onEndReached={onEndReached}
+          onEndReachedThreshold={0.4}
           contentContainerStyle={styles.list}
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator size="small" color={colors.primary} style={styles.footerLoader} />
+            ) : undefined
+          }
           ListEmptyComponent={
             <View style={styles.center}>
               <Text style={styles.emptyText}>
@@ -179,7 +235,7 @@ export const SignatureListScreen = () => {
                   <View style={styles.actionsRow}>
                     <TouchableOpacity
                       style={styles.declineBtn}
-                      onPress={() => handleDecline(item)}
+                      onPress={() => openDeclineModal(item)}
                       activeOpacity={0.8}
                     >
                       <Text style={styles.declineBtnText}>ປະຕິເສດ</Text>
@@ -197,7 +253,7 @@ export const SignatureListScreen = () => {
                       }
                       activeOpacity={0.8}
                     >
-                      <PenTool size={16} color={colors.surface} />
+                      <PenTool size={16} color={colors.onPrimary} />
                       <Text style={styles.signBtnText}>ເຊັນເອກະສານ</Text>
                     </TouchableOpacity>
                   </View>
@@ -207,6 +263,49 @@ export const SignatureListScreen = () => {
           }}
         />
       )}
+
+      {/* Optional Decline Reason Modal */}
+      <Modal
+        visible={Boolean(declineTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeclineTarget(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalOverlayBg} />
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>ປະຕິເສດການເຊັນ</Text>
+            <Text style={styles.modalSubtitle} numberOfLines={2}>
+              {declineTarget?.document.title}
+            </Text>
+
+            <Input
+              label="ເຫດຜົນການປະຕິເສດ (ທາງເລືອກ)"
+              placeholder="ລະບຸເຫດຜົນເຖິງຜູ້ສົ່ງຄຳຂໍ..."
+              value={declineReason}
+              onChangeText={setDeclineReason}
+              multiline
+            />
+
+            <View style={styles.modalActions}>
+              <Button
+                title="ຍົກເລີກ"
+                variant="outline"
+                onPress={() => setDeclineTarget(null)}
+                style={styles.modalBtn}
+                disabled={declining}
+              />
+              <Button
+                title="ຢືນຢັນປະຕິເສດ"
+                variant="danger"
+                onPress={handleConfirmDecline}
+                loading={declining}
+                style={styles.modalBtn}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -218,14 +317,14 @@ const styles = StyleSheet.create({
   },
   tabsRow: {
     flexDirection: 'row',
-    padding: 16,
-    paddingBottom: 8,
-    gap: 8,
+    padding: spacing.base,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
   },
   tabButton: {
     flex: 1,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: radii.sm,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -236,74 +335,79 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   tabText: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 14,
-    fontWeight: '600',
-    color: colors.textMuted,
+    lineHeight: 22,
+    color: colors.textSubtle,
   },
   tabTextActive: {
-    color: colors.surface,
+    color: colors.onPrimary,
   },
   list: {
-    padding: 16,
+    padding: spacing.base,
     flexGrow: 1,
   },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: spacing.xl,
   },
   emptyText: {
+    ...textStyles.body,
     fontSize: 14,
-    color: colors.textMuted,
+    color: colors.textSubtle,
   },
   errorText: {
+    ...textStyles.body,
     fontSize: 14,
     color: colors.danger,
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: spacing.md,
+  },
+  footerLoader: {
+    marginVertical: spacing.md,
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: radii.lg,
+    padding: spacing.base,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
   header: {
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   title: {
+    ...textStyles.bodySemiBold,
     fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-    lineHeight: 23,
+    color: colors.textPrimary,
   },
   docNo: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 4,
+    ...textStyles.caption,
+    color: colors.textSubtle,
+    marginTop: spacing.xs,
   },
   statusBadge: {
     flexDirection: 'row',
     alignSelf: 'flex-start',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.sm,
     marginBottom: 10,
   },
   statusText: {
+    ...textStyles.badge,
     fontSize: 12,
-    fontWeight: '600',
   },
   message: {
+    ...textStyles.body,
     fontSize: 13,
     color: colors.textSecondary,
-    marginBottom: 12,
-    lineHeight: 20,
+    marginBottom: spacing.md,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -316,12 +420,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: radii.sm,
   },
   declineBtnText: {
+    fontFamily: fontFamilies.laoSemiBold,
     color: colors.danger,
-    fontWeight: '600',
     fontSize: 14,
+    lineHeight: 22,
   },
   signBtn: {
     flex: 2,
@@ -330,12 +435,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    borderRadius: 8,
-    gap: 8,
+    borderRadius: radii.sm,
+    gap: spacing.sm,
   },
   signBtnText: {
-    color: colors.surface,
-    fontWeight: '600',
+    fontFamily: fontFamilies.laoSemiBold,
+    color: colors.onPrimary,
     fontSize: 14,
+    lineHeight: 22,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  modalOverlayBg: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.text,
+    opacity: 0.45,
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalTitle: {
+    ...textStyles.h3,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+  },
+  modalSubtitle: {
+    ...textStyles.caption,
+    fontSize: 13,
+    color: colors.textSubtle,
+    marginBottom: spacing.base,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  modalBtn: {
+    flex: 1,
   },
 });

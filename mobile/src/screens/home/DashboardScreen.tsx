@@ -16,8 +16,8 @@ import { Button } from '../../components/common/Button';
 import { dashboardApi } from '../../services/api/dashboard.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import type { DashboardSummary } from '../../types/document';
-import type { HomeStackParamList } from '../../navigation/AppNavigator';
-import { colors } from '../../theme/colors';
+import type { HomeStackParamList } from '../../navigation/types';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 type HomeNavProp = NativeStackNavigationProp<HomeStackParamList, 'Dashboard'>;
 
@@ -218,42 +218,43 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    padding: 16,
-    gap: 16,
+    padding: spacing.base,
+    gap: spacing.base,
   },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: spacing.xl,
     backgroundColor: colors.background,
   },
   errorText: {
-    color: colors.danger,
+    ...textStyles.body,
     fontSize: 14,
+    color: colors.danger,
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
   greetingCard: {
     backgroundColor: colors.primary,
-    borderRadius: 14,
+    borderRadius: radii.lg,
     padding: 18,
   },
   greetingLabel: {
+    ...textStyles.caption,
     fontSize: 13,
     color: colors.primaryLight,
   },
   greetingName: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.surface,
+    ...textStyles.h2,
+    color: colors.onPrimary,
     marginTop: 2,
-    lineHeight: 28,
   },
   greetingMeta: {
+    ...textStyles.caption,
     fontSize: 13,
     color: colors.primaryLight,
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
   kpiGrid: {
     flexDirection: 'row',
@@ -263,7 +264,7 @@ const styles = StyleSheet.create({
   kpiCard: {
     width: '48.5%',
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: radii.lg,
     padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
@@ -271,56 +272,54 @@ const styles = StyleSheet.create({
   kpiIcon: {
     width: 34,
     height: 34,
-    borderRadius: 8,
+    borderRadius: radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   kpiValue: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.text,
+    ...textStyles.metric,
+    color: colors.textPrimary,
   },
   kpiLabel: {
-    fontSize: 12,
-    color: colors.textMuted,
+    ...textStyles.caption,
+    color: colors.textSubtle,
     marginTop: 2,
-    lineHeight: 18,
   },
   shortcutsRow: {
-    gap: 8,
+    gap: spacing.sm,
   },
   shortcutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
     padding: 14,
-    borderRadius: 10,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
     gap: 10,
   },
   shortcutText: {
     flex: 1,
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
+    lineHeight: 22,
+    color: colors.textPrimary,
   },
   section: {
-    gap: 8,
+    gap: spacing.sm,
   },
   sectionTitle: {
+    ...textStyles.h3,
     fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
-    lineHeight: 24,
+    color: colors.textPrimary,
   },
   pendingCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
     padding: 14,
-    borderRadius: 10,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -329,37 +328,38 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   pendingTitle: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-    lineHeight: 21,
+    lineHeight: 22,
+    color: colors.textPrimary,
   },
   pendingMeta: {
-    fontSize: 12,
-    color: colors.textMuted,
+    ...textStyles.caption,
+    color: colors.textSubtle,
     marginTop: 2,
   },
   signChip: {
     backgroundColor: colors.primary,
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: radii.sm,
   },
   signChipText: {
+    ...textStyles.badge,
     fontSize: 12,
-    fontWeight: '600',
-    color: colors.surface,
+    color: colors.onPrimary,
   },
   emptyCard: {
     backgroundColor: colors.surface,
-    padding: 16,
-    borderRadius: 10,
+    padding: spacing.base,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
   },
   emptyText: {
+    ...textStyles.caption,
     fontSize: 13,
-    color: colors.textMuted,
+    color: colors.textSubtle,
   },
 });

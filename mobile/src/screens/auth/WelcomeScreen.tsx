@@ -5,8 +5,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Files, FileCheck2, PenTool, ShieldCheck } from 'lucide-react-native';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { Button } from '../../components/common/Button';
-import type { AuthStackParamList } from '../../navigation/AuthNavigator';
-import { colors } from '../../theme/colors';
+import type { AuthStackParamList } from '../../navigation/types';
+import { colors, radii, spacing, textStyles } from '../../theme';
 
 type WelcomeNavProp = NativeStackNavigationProp<AuthStackParamList, 'Welcome'>;
 
@@ -109,71 +109,68 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    padding: 24,
+    padding: spacing.xl,
     justifyContent: 'space-between',
   },
   hero: {
     alignItems: 'center',
-    marginTop: 24,
-    marginBottom: 24,
+    marginTop: spacing.xl,
+    marginBottom: spacing.xl,
   },
   headline: {
+    ...textStyles.h1,
     fontSize: 22,
-    fontWeight: '700',
-    color: colors.text,
+    color: colors.textPrimary,
     marginTop: 18,
     textAlign: 'center',
-    lineHeight: 32,
   },
   subheadline: {
+    ...textStyles.body,
     fontSize: 14,
     color: colors.textSecondary,
     marginTop: 6,
     textAlign: 'center',
-    lineHeight: 22,
   },
   cardList: {
-    gap: 12,
+    gap: spacing.md,
   },
   featureCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
     padding: 14,
-    borderRadius: 12,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
   },
   iconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 10,
+    borderRadius: radii.md,
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: spacing.md,
   },
   featureTextWrap: {
     flex: 1,
   },
   featureTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
-    lineHeight: 22,
+    ...textStyles.bodySemiBold,
+    color: colors.textPrimary,
   },
   featureDesc: {
+    ...textStyles.caption,
     fontSize: 13,
-    color: colors.textMuted,
+    color: colors.textSubtle,
     marginTop: 2,
-    lineHeight: 20,
   },
   footer: {
     marginTop: 28,
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
   ctaButton: {
     height: 52,
-    borderRadius: 10,
+    borderRadius: radii.md,
   },
 });

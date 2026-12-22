@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -16,10 +16,12 @@ import { notificationsApi } from '../../services/api/notifications.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import { showAlert } from '../../services/alertHelper';
 import type { NotificationItem } from '../../types/document';
-import type { HomeStackParamList } from '../../navigation/AppNavigator';
-import { colors } from '../../theme/colors';
+import type { HomeStackParamList } from '../../navigation/types';
+import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
 type NotificationNavProp = NativeStackNavigationProp<HomeStackParamList, 'NotificationList'>;
+
+const SYNC_INTERVAL_MS = 30000;
 
 export const NotificationListScreen = () => {
   const navigation = useNavigation<NotificationNavProp>();
@@ -28,38 +30,90 @@ export const NotificationListScreen = () => {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const loadingMoreRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
-  const loadNotifications = useCallback(async () => {
-    try {
-      setErrorMessage(null);
-      const res = await notificationsApi.getNotifications({ unread: unreadOnly });
-      setItems(res.results || []);
-      setUnreadCount(res.unreadCount ?? 0);
-    } catch (error: unknown) {
-      setItems([]);
-      setErrorMessage(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດການແຈ້ງເຕືອນໄດ້'));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [unreadOnly]);
-
-  useEffect(() => {
-    setLoading(true);
-    loadNotifications();
-  }, [loadNotifications]);
+  const loadNotifications = useCallback(
+    async (targetPage = 1, append = false) => {
+      const seq = ++requestSeqRef.current;
+      if (!append) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        setPage(1);
+        setHasNextPage(false);
+      }
+      try {
+        setErrorMessage(null);
+        const res = await notificationsApi.getNotifications({
+          unread: unreadOnly,
+          page: targetPage,
+        });
+        if (seq !== requestSeqRef.current) return;
+        const nextItems = res.results || [];
+        setItems((prev) => {
+          if (!append) return nextItems;
+          const seen = new Set(prev.map((x) => x.id));
+          return [...prev, ...nextItems.filter((x) => !seen.has(x.id))];
+        });
+        setUnreadCount(res.unreadCount ?? 0);
+        setPage(targetPage);
+        setHasNextPage(Boolean(res.next));
+      } catch (error: unknown) {
+        if (seq !== requestSeqRef.current) return;
+        if (!append) {
+          setItems([]);
+        }
+        setErrorMessage(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດການແຈ້ງເຕືອນໄດ້'));
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+          loadingMoreRef.current = false;
+        }
+      }
+    },
+    [unreadOnly]
+  );
 
   useFocusEffect(
     useCallback(() => {
-      loadNotifications();
-    }, [loadNotifications])
+      setLoading(true);
+      loadNotifications(1, false);
+      const timer = setInterval(() => {
+        notificationsApi
+          .getNotifications({ unread: unreadOnly, page: 1 })
+          .then((res) => {
+            setUnreadCount(res.unreadCount ?? 0);
+          })
+          .catch(() => {});
+      }, SYNC_INTERVAL_MS);
+
+      return () => clearInterval(timer);
+    }, [loadNotifications, unreadOnly])
   );
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadNotifications(1, false);
+  };
+
+  const onEndReached = () => {
+    if (!loadingMoreRef.current && !loadingMore && hasNextPage && !loading && !refreshing) {
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+      loadNotifications(page + 1, true);
+    }
+  };
 
   const handleMarkAllRead = async () => {
     try {
-      await notificationsApi.markAllRead();
-      setUnreadCount(0);
+      const res = await notificationsApi.markAllRead();
+      setUnreadCount(res.unreadCount ?? 0);
       setItems((prev) =>
         unreadOnly ? [] : prev.map((n) => ({ ...n, isRead: true }))
       );
@@ -125,22 +179,27 @@ export const NotificationListScreen = () => {
       ) : errorMessage ? (
         <View style={styles.center}>
           <Text style={styles.errorText}>{errorMessage}</Text>
-          <Button title="ລອງໃໝ່" onPress={loadNotifications} />
+          <Button
+            title="ລອງໃໝ່"
+            onPress={() => {
+              setLoading(true);
+              loadNotifications(1, false);
+            }}
+          />
         </View>
       ) : (
         <FlatList
           data={items}
           keyExtractor={(item) => item.id.toString()}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                loadNotifications();
-              }}
-            />
-          }
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          onEndReached={onEndReached}
+          onEndReachedThreshold={0.4}
           contentContainerStyle={styles.list}
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator size="small" color={colors.primary} style={styles.footerLoader} />
+            ) : undefined
+          }
           ListEmptyComponent={
             <View style={styles.center}>
               <Text style={styles.emptyText}>ບໍ່ມີການແຈ້ງເຕືອນ</Text>
@@ -180,17 +239,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
-    paddingBottom: 8,
+    padding: spacing.base,
+    paddingBottom: spacing.sm,
   },
   filterRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
   filterBtn: {
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing.md,
     paddingVertical: 7,
-    borderRadius: 8,
+    borderRadius: radii.sm,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -200,51 +259,58 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   filterText: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 13,
-    fontWeight: '600',
-    color: colors.textMuted,
+    lineHeight: 20,
+    color: colors.textSubtle,
   },
   filterTextActive: {
-    color: colors.surface,
+    color: colors.onPrimary,
   },
   markAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
     paddingVertical: 6,
-    paddingHorizontal: 8,
+    paddingHorizontal: spacing.sm,
   },
   markAllText: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 13,
-    fontWeight: '600',
+    lineHeight: 20,
     color: colors.primary,
   },
   list: {
-    padding: 16,
+    padding: spacing.base,
     flexGrow: 1,
   },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: spacing.xl,
   },
   emptyText: {
+    ...textStyles.body,
     fontSize: 14,
-    color: colors.textMuted,
+    color: colors.textSubtle,
   },
   errorText: {
+    ...textStyles.body,
     fontSize: 14,
     color: colors.danger,
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: spacing.md,
+  },
+  footerLoader: {
+    marginVertical: spacing.md,
   },
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     backgroundColor: colors.surface,
     padding: 14,
-    borderRadius: 12,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: 10,
@@ -256,11 +322,11 @@ const styles = StyleSheet.create({
   iconBox: {
     width: 36,
     height: 36,
-    borderRadius: 8,
+    borderRadius: radii.sm,
     backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: spacing.md,
   },
   iconBoxUnread: {
     backgroundColor: colors.surface,
@@ -269,28 +335,29 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-    lineHeight: 21,
+    lineHeight: 22,
+    color: colors.textPrimary,
   },
   message: {
+    ...textStyles.body,
     fontSize: 13,
     color: colors.textSecondary,
     marginTop: 2,
-    lineHeight: 20,
   },
   time: {
+    ...textStyles.caption,
     fontSize: 11,
-    color: colors.textMuted,
+    color: colors.textSubtle,
     marginTop: 6,
   },
   unreadDot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: radii.pill,
     backgroundColor: colors.primary,
     marginTop: 6,
-    marginLeft: 8,
+    marginLeft: spacing.sm,
   },
 });
