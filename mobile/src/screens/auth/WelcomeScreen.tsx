@@ -1,104 +1,185 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Animated, Easing, Platform } from 'react-native';
+import React, { useRef, useState, type ComponentRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Image,
+  TouchableOpacity,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ImageSourcePropType,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Files, FileCheck2, PenTool, ShieldCheck } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArrowRight } from 'lucide-react-native';
 import { BrandLogo } from '../../components/common/BrandLogo';
-import { Button } from '../../components/common/Button';
+import slideStoreImage from '../../../assets/onboarding/slide-store.jpg';
+import slideSignImage from '../../../assets/onboarding/slide-sign.jpg';
+import slideSecurityImage from '../../../assets/onboarding/slide-security.jpg';
 import type { AuthStackParamList } from '../../navigation/types';
-import { colors, radii, spacing, textStyles } from '../../theme';
+import {
+  colors,
+  fontFamilies,
+  radii,
+  shadows,
+  spacing,
+  textStyles,
+} from '../../theme';
 
 type WelcomeNavProp = NativeStackNavigationProp<AuthStackParamList, 'Welcome'>;
 
-const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+interface OnboardingSlide {
+  key: string;
+  badge: string;
+  title: string;
+  desc: string;
+  image: ImageSourcePropType;
+}
 
-const HIGHLIGHTS = [
+const SLIDES: OnboardingSlide[] = [
   {
-    icon: Files,
-    title: 'ຈັດເກັບເອກະສານເປັນລະບຽບ',
-    desc: 'ແຍກພື້ນທີ່ສ່ວນຕົວ, ພະແນກ ແລະ ອົງກອນຢ່າງປອດໄພ',
+    key: 'store',
+    badge: 'ຈັດເກັບເອກະສານ',
+    title: 'ບໍລິຫານເອກະສານໃນທີ່ດຽວ',
+    desc: 'ແຍກພື້ນທີ່ສ່ວນຕົວ, ພະແນກ ແລະ ອົງກອນຢ່າງຊັດເຈນ ຄົ້ນຫາ ແລະ ແບ່ງປັນໄດ້ວ່ອງໄວ.',
+    image: slideStoreImage,
   },
   {
-    icon: FileCheck2,
-    title: 'ນຳໃຊ້ແບບຟອມມາດຕະຖານ',
-    desc: 'ດາວໂຫຼດແບບຟອມທາງການຂອງອົງກອນໄດ້ທັນທີ',
+    key: 'sign',
+    badge: 'ລາຍເຊັນດິຈິຕອນ',
+    title: 'ຂໍ ແລະ ເຊັນອະນຸມັດໄດ້ທຸກທີ່',
+    desc: 'ສົ່ງຄຳຂໍເຊັນເຖິງຫົວໜ້າພະແນກ ຫຼື ຜູ້ອຳນວຍການຜ່ານມືຖື ພ້ອມຕາຈຳອົງກອນ ແລະ ໃບຢັ້ງຢືນ.',
+    image: slideSignImage,
   },
   {
-    icon: PenTool,
-    title: 'ຂໍ ແລະ ເຊັນອະນຸມັດວ່ອງໄວ',
-    desc: 'ສົ່ງຄຳຂໍເຊັນເຖິງຫົວໜ້າພະແນກ ຫຼື ຜູ້ບໍລິຫານຜ່ານມືຖື',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'ປອດໄພລະດັບອົງກອນ',
-    desc: 'ເຂົ້າລະຫັດໄຟລ໌, ຢືນຢັນ 2FA ແລະ ກວດສອບລາຍເຊັນໄດ້',
+    key: 'security',
+    badge: 'ປອດໄພລະດັບອົງກອນ',
+    title: 'ໝັ້ນໃຈທຸກການເຄື່ອນໄຫວ',
+    desc: 'ເຂົ້າລະຫັດໄຟລ໌, ຢືນຢັນຕົວຕົນ 2FA, ແຈ້ງເຕືອນທັນໃຈ ແລະ ກວດສອບປະຫວັດໄດ້ຄົບຖ້ວນ.',
+    image: slideSecurityImage,
   },
 ];
 
 export const WelcomeScreen = () => {
   const navigation = useNavigation<WelcomeNavProp>();
-  const [fadeAnim] = useState(() => new Animated.Value(0));
-  const [slideAnim] = useState(() => new Animated.Value(18));
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
 
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 450,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 450,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-    ]).start();
-  }, [fadeAnim, slideAnim]);
+  const slideWidth = Math.max(width, 320);
+  const isLastSlide = activeIndex === SLIDES.length - 1;
+
+  const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const offsetX = e.nativeEvent.contentOffset.x;
+    const nextIdx = Math.round(offsetX / slideWidth);
+    if (nextIdx >= 0 && nextIdx < SLIDES.length) {
+      setActiveIndex(nextIdx);
+    }
+  };
+
+  const goToSlide = (index: number) => {
+    scrollRef.current?.scrollTo({ x: index * slideWidth, animated: true });
+    setActiveIndex(index);
+  };
+
+  const handleNextOrStart = () => {
+    if (!isLastSlide) {
+      goToSlide(activeIndex + 1);
+      return;
+    }
+    navigation.navigate('Login');
+  };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Animated.View
-        style={{
-          opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }],
-        }}
-      >
-        <View style={styles.hero}>
-          <BrandLogo size={76} variant="filled" showWordmark />
-          <Text style={styles.headline}>ຍິນດີຕ້ອນຮັບສູ່ DMS PRO</Text>
-          <Text style={styles.subheadline}>
-            ລະບົບຄຸ້ມຄອງເອກະສານ ແລະ ການເຊັນອະນຸມັດດິຈິຕອນສຳລັບອົງກອນ
+    <View
+      style={[
+        styles.container,
+        {
+          paddingTop: Math.max(insets.top, spacing.md) + spacing.xs,
+          paddingBottom: Math.max(insets.bottom, spacing.lg),
+        },
+      ]}
+    >
+      {/* Top Bar: SkyDocs Brand + Skip */}
+      <View style={styles.topBar}>
+        <View style={styles.brandRow}>
+          <BrandLogo size={34} variant="filled" />
+          <Text style={styles.brandTitle}>
+            Sky<Text style={styles.brandTitleBold}>Docs</Text>
           </Text>
         </View>
 
-        <View style={styles.cardList}>
-          {HIGHLIGHTS.map((item) => {
-            const IconComponent = item.icon;
+        <TouchableOpacity
+          style={styles.skipBtn}
+          onPress={() => navigation.navigate('Login')}
+          activeOpacity={0.75}
+        >
+          <Text style={styles.skipText}>ຂ້າມ</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Swipeable Onboarding Slides */}
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={handleScrollEnd}
+        scrollEventThrottle={16}
+        style={styles.carousel}
+      >
+        {SLIDES.map((slide) => (
+          <View key={slide.key} style={[styles.slide, { width: slideWidth }]}>
+            <View style={styles.artFrame}>
+              <Image
+                source={slide.image}
+                style={styles.artImage}
+                resizeMode="contain"
+              />
+            </View>
+
+            <View style={styles.slideBadge}>
+              <Text style={styles.slideBadgeText}>{slide.badge}</Text>
+            </View>
+
+            <Text style={styles.slideTitle}>{slide.title}</Text>
+            <Text style={styles.slideDesc}>{slide.desc}</Text>
+          </View>
+        ))}
+      </ScrollView>
+
+      {/* Bottom Controls: Pagination Dots + Primary CTA */}
+      <View style={styles.footer}>
+        <View style={styles.dotsRow}>
+          {SLIDES.map((slide, idx) => {
+            const isActive = idx === activeIndex;
             return (
-              <View key={item.title} style={styles.featureCard}>
-                <View style={styles.iconWrap}>
-                  <IconComponent size={22} color={colors.primary} />
-                </View>
-                <View style={styles.featureTextWrap}>
-                  <Text style={styles.featureTitle}>{item.title}</Text>
-                  <Text style={styles.featureDesc}>{item.desc}</Text>
-                </View>
-              </View>
+              <TouchableOpacity
+                key={slide.key}
+                onPress={() => goToSlide(idx)}
+                style={[styles.dot, isActive && styles.dotActive]}
+                accessibilityLabel={`ໜ້າທີ ${idx + 1}`}
+              />
             );
           })}
         </View>
-      </Animated.View>
 
-      <View style={styles.footer}>
-        <Button
-          title="ເລີ່ມຕົ້ນໃຊ້ງານ"
-          onPress={() => navigation.navigate('Login')}
+        <TouchableOpacity
           style={styles.ctaButton}
-        />
+          onPress={handleNextOrStart}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.ctaText}>
+            {isLastSlide ? 'ເລີ່ມຕົ້ນໃຊ້ງານ' : 'ຕໍ່ໄປ'}
+          </Text>
+          <ArrowRight size={18} color={colors.onPrimary} />
+        </TouchableOpacity>
       </View>
-    </ScrollView>
+    </View>
   );
 };
 
@@ -107,70 +188,128 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  content: {
-    flexGrow: 1,
-    padding: spacing.xl,
-    justifyContent: 'space-between',
-  },
-  hero: {
-    alignItems: 'center',
-    marginTop: spacing.xl,
-    marginBottom: spacing.xl,
-  },
-  headline: {
-    ...textStyles.h1,
-    fontSize: 22,
-    color: colors.textPrimary,
-    marginTop: 18,
-    textAlign: 'center',
-  },
-  subheadline: {
-    ...textStyles.body,
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  cardList: {
-    gap: spacing.md,
-  },
-  featureCard: {
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    padding: 14,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
-  iconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.primaryLight,
+  brandRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
+    gap: spacing.sm,
   },
-  featureTextWrap: {
-    flex: 1,
-  },
-  featureTitle: {
-    ...textStyles.bodySemiBold,
+  brandTitle: {
+    fontFamily: fontFamilies.latinSemiBold,
+    fontSize: 20,
+    lineHeight: 26,
     color: colors.textPrimary,
   },
-  featureDesc: {
-    ...textStyles.caption,
+  brandTitleBold: {
+    fontFamily: fontFamilies.latinBold,
+    color: colors.primary,
+  },
+  skipBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primaryLight,
+  },
+  skipText: {
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 13,
-    color: colors.textSubtle,
-    marginTop: 2,
+    lineHeight: 18,
+    color: colors.primary,
+  },
+  carousel: {
+    flex: 1,
+  },
+  slide: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+  },
+  artFrame: {
+    width: '100%',
+    maxWidth: 300,
+    aspectRatio: 1,
+    backgroundColor: colors.background,
+    borderRadius: radii.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+    overflow: 'hidden',
+  },
+  artImage: {
+    width: '100%',
+    height: '100%',
+  },
+  slideBadge: {
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    marginBottom: spacing.sm,
+  },
+  slideBadgeText: {
+    fontFamily: fontFamilies.laoSemiBold,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.primary,
+  },
+  slideTitle: {
+    ...textStyles.h1,
+    fontSize: 22,
+    lineHeight: 32,
+    color: colors.textPrimary,
+    textAlign: 'center',
+    marginBottom: spacing.sm,
+  },
+  slideDesc: {
+    ...textStyles.body,
+    fontSize: 14,
+    lineHeight: 22,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    maxWidth: 320,
   },
   footer: {
-    marginTop: 28,
-    marginBottom: spacing.md,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+    gap: spacing.lg,
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: radii.pill,
+    backgroundColor: colors.border,
+  },
+  dotActive: {
+    width: 26,
+    backgroundColor: colors.primary,
   },
   ctaButton: {
-    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.primary,
     borderRadius: radii.md,
+    height: 52,
+    ...shadows.fab,
+  },
+  ctaText: {
+    fontFamily: fontFamilies.laoBold,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.onPrimary,
   },
 });

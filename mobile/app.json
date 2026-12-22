@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "DMS Pro",
-    "slug": "dms-pro-mobile",
+    "name": "SkyDocs",
+    "slug": "skydocs-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

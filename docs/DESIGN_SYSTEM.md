@@ -1,6 +1,6 @@
-# DMS Pro — Shared Design System & Token Specification
+# SkyDocs — Shared Design System & Token Specification
 
-> **Purpose:** Define one canonical visual language for Web (`frontend/` — Tailwind CSS + DaisyUI target) and Mobile (`mobile/` — NativeWind + React Native Reusables target), centered on the approved primary brand color `#2563EB`.
+> **Purpose:** Define one canonical visual language for Web (`frontend/` — Tailwind CSS + DaisyUI target) and Mobile (`mobile/` — NativeWind + React Native Reusables target), centered on the approved primary brand color `#2563EB` and unified **SkyDocs** (formerly DMS Pro) brand identity.
 
 ---
 
@@ -71,6 +71,7 @@ Derived from the approved `#2563EB` primary color and `frontend/static/css/moder
 
 ## 5. Brand & Localization Rules
 
-- **Brand Name:** **DMS PRO** — keep one shared brand mark and wordmark across Web favicon/manifest/navbar and Mobile splash/welcome/login screens.
+- **Brand Name & Mark:** **SkyDocs** — keep one shared brand mark (4-quadrant rounded square with folded document corner and central 4-point star in `#2563EB` / `#0284C7`) and wordmark across Web (`frontend/static/img/favicon.svg`, `logo-mark.svg`, `manifest.json`) and Mobile (`mobile/src/components/common/BrandLogo.tsx`, `app.json`, splash/onboarding/login screens).
+- **Mobile Navigation & Layout Standard:** Mobile uses a pure native stack around the Floating Pill Bottom Tab Bar (no hamburger side drawer on mobile), with a curved royal-blue dashboard header, overlapping hero summary card, 4-column quick-action grid, and grouped settings cards on the profile screen.
 - **Lao-First Copy:** Initial Mobile release is Lao-only; Web is Lao-first. Avoid truncating Lao diacritics/vowels by using sufficient line height (`leading-relaxed` / `1.5+`) on headings and buttons.
 - **No Hard-Coded Colors:** Screens and components on both Web and Mobile must reference semantic tokens rather than raw hex values.

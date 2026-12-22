@@ -1,138 +1,83 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Rect, Path, Line, Circle } from 'react-native-svg';
+import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { colors, fontFamilies } from '../../theme';
 
 export interface BrandLogoProps {
   size?: number;
-  variant?: 'filled' | 'outline';
+  variant?: 'filled' | 'outline' | 'inverse';
   showWordmark?: boolean;
+  lightWordmark?: boolean;
 }
 
 /**
- * Shared DMS Pro brand mark matching frontend/static/img/favicon.svg and logo-mark.svg.
+ * Shared SkyDocs brand mark matching frontend/static/img/favicon.svg and logo-mark.svg.
+ * Features a 4-quadrant rounded square with a folded document corner and central 4-point star.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 56,
   variant = 'filled',
   showWordmark = false,
+  lightWordmark = false,
 }) => {
   const isFilled = variant === 'filled';
+  const isInverse = variant === 'inverse';
+
+  const primaryPetal = isInverse ? colors.onPrimary : colors.primary;
+  const secondaryPetal = isInverse ? colors.brandSoft : colors.info;
+  const foldFlap = isInverse ? colors.primaryDeep : colors.primaryLight;
+  const sparkleStroke = isInverse ? colors.onPrimary : colors.primary;
+  const centerDot = isInverse ? colors.onPrimary : colors.info;
 
   return (
     <View style={styles.container}>
       <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
-        {isFilled ? (
-          <>
-            <Rect width="64" height="64" rx="14" fill={colors.primary} />
-            <Path
-              d="M13 40.5V12.5C13 11.12 14.12 10 15.5 10H30.5V16.5H20.5C19.4 16.5 18.5 17.4 18.5 18.5V43H15.5C14.12 43 13 41.88 13 40.5Z"
-              fill={colors.surface}
-            />
-            <Path d="M32 10L37 15H32V10Z" fill={colors.surface} />
-            <Path
-              d="M21 21.5C21 20.12 22.12 19 23.5 19H39.5V25.5H46V35.2C45.67 35.07 45.34 35 45 35C39.2 35 34.5 39.7 34.5 45.5C34.5 47.6 35.12 49.55 36.18 51.18C35.8 51.06 35.4 51 35 51H23.5C22.12 51 21 49.88 21 48.5V21.5Z"
-              fill={colors.surface}
-            />
-            <Path d="M41 19L46 24H41V19Z" fill={colors.surface} />
-            <Rect x="26" y="29" width="15" height="2.6" rx="1.3" fill={colors.primary} />
-            <Rect x="26" y="34.5" width="15" height="2.6" rx="1.3" fill={colors.primary} />
-            <Rect x="26" y="40" width="9.5" height="2.6" rx="1.3" fill={colors.primary} />
-            <Circle cx="45" cy="45.5" r="8.5" fill={colors.surface} />
-            <Path
-              d="M41.3 45.7L43.8 48.2L48.9 43"
-              stroke={colors.primary}
-              strokeWidth={2.6}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </>
-        ) : (
-          <>
-            <Path
-              d="M13 41V13C13 11.62 14.12 10.5 15.5 10.5H31V15.5H36V17.5"
-              stroke={colors.primary}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <Path
-              d="M13 41C13 42.38 14.12 43.5 15.5 43.5H19"
-              stroke={colors.primary}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <Path
-              d="M31 10.5L36 15.5"
-              stroke={colors.primary}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <Path
-              d="M21 21.5C21 20.12 22.12 19 23.5 19H40V24.5H45.5V35"
-              stroke={colors.primary}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <Path
-              d="M21 21.5V48.5C21 49.88 22.12 51 23.5 51H34.5"
-              stroke={colors.primary}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <Path
-              d="M40 19L45.5 24.5"
-              stroke={colors.primary}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <Line
-              x1="26"
-              y1="29.5"
-              x2="40"
-              y2="29.5"
-              stroke={colors.primary}
-              strokeWidth={2.8}
-              strokeLinecap="round"
-            />
-            <Line
-              x1="26"
-              y1="35"
-              x2="40"
-              y2="35"
-              stroke={colors.primary}
-              strokeWidth={2.8}
-              strokeLinecap="round"
-            />
-            <Line
-              x1="26"
-              y1="40.5"
-              x2="34.5"
-              y2="40.5"
-              stroke={colors.primary}
-              strokeWidth={2.8}
-              strokeLinecap="round"
-            />
-            <Circle cx="45" cy="45.5" r="8.5" fill={colors.primary} />
-            <Path
-              d="M41.3 45.7L43.8 48.2L48.9 43"
-              stroke={colors.surface}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </>
+        {isFilled && (
+          <Rect width="64" height="64" rx="16" fill={colors.surface} />
         )}
+        {/* Top-left quadrant */}
+        <Path
+          d="M18 6H30.6V17C27.4 22.8 22.8 27.4 17 30.6H6V18C6 11.37 11.37 6 18 6Z"
+          fill={primaryPetal}
+        />
+        {/* Top-right quadrant with folded document corner */}
+        <Path
+          d="M33.4 6H47L58 17V30.6H47C41.2 27.4 36.6 22.8 33.4 17V6Z"
+          fill={secondaryPetal}
+        />
+        {/* Folded corner flap */}
+        <Path d="M47 6V17H58L47 6Z" fill={foldFlap} />
+        {/* Bottom-left quadrant */}
+        <Path
+          d="M6 33.4H17C22.8 36.6 27.4 41.2 30.6 47V58H18C11.37 58 6 52.63 6 46V33.4Z"
+          fill={secondaryPetal}
+        />
+        {/* Bottom-right quadrant */}
+        <Path
+          d="M47 33.4H58V46C58 52.63 52.63 58 46 58H33.4V47C36.6 41.2 41.2 36.6 47 33.4Z"
+          fill={primaryPetal}
+        />
+        {/* Center sparkle ring & focal dot */}
+        <Path
+          d="M32 20.5C34.2 25.9 38.1 29.8 43.5 32C38.1 34.2 34.2 38.1 32 43.5C29.8 38.1 25.9 34.2 20.5 32C25.9 29.8 29.8 25.9 32 20.5Z"
+          stroke={sparkleStroke}
+          strokeWidth={isFilled ? 2.2 : 2.5}
+          strokeLinejoin="round"
+        />
+        <Circle cx="32" cy="32" r="4.5" fill={centerDot} />
       </Svg>
 
       {showWordmark && (
-        <Text style={styles.wordmark}>
-          DMS <Text style={styles.wordmarkBold}>PRO</Text>
+        <Text style={[styles.wordmark, lightWordmark && styles.wordmarkLight]}>
+          Sky
+          <Text
+            style={[
+              styles.wordmarkBold,
+              lightWordmark && styles.wordmarkLightBold,
+            ]}
+          >
+            Docs
+          </Text>
         </Text>
       )}
     </View>
@@ -146,13 +91,19 @@ const styles = StyleSheet.create({
   wordmark: {
     marginTop: 10,
     fontFamily: fontFamilies.latinSemiBold,
-    fontSize: 22,
-    lineHeight: 30,
+    fontSize: 24,
+    lineHeight: 32,
     color: colors.text,
-    letterSpacing: 0.8,
+    letterSpacing: 0.4,
   },
   wordmarkBold: {
     fontFamily: fontFamilies.latinBold,
     color: colors.primary,
+  },
+  wordmarkLight: {
+    color: colors.onPrimary,
+  },
+  wordmarkLightBold: {
+    color: colors.onPrimary,
   },
 });

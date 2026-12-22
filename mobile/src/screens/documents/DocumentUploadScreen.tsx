@@ -21,7 +21,7 @@ const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB per PERMISSIONS_AND_SECUR
 
 const CONFIDENTIALITY_OPTIONS: { value: ConfidentialityLevel; label: string }[] = [
   { value: 'internal', label: 'ພາຍໃນພະແນກ' },
-  { value: 'public', label: 'ສາທາລະນະ (ອົງກອນ)' },
+  { value: 'public', label: 'ອົງກອນ' },
   { value: 'confidential', label: 'ຄວາມລັບ' },
   { value: 'restricted', label: 'ຈຳກັດສິດ' },
 ];

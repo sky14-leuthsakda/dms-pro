@@ -9,11 +9,21 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import {
+  useFocusEffect,
+  useNavigation,
+  type CompositeNavigationProp,
+} from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { DocumentCard } from '../../components/common/DocumentCard';
-import { Input } from '../../components/common/Input';
+import { ChevronDown, RotateCcw, Search } from 'lucide-react-native';
 import { Button } from '../../components/common/Button';
+import { DocumentCard } from '../../components/common/DocumentCard';
+import {
+  FilterOptionModal,
+  type FilterOptionItem,
+} from '../../components/common/FilterOptionModal';
+import { Input } from '../../components/common/Input';
 import { documentsApi } from '../../services/api/documents.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import type {
@@ -23,10 +33,22 @@ import type {
   DocumentStatus,
   DocumentTag,
 } from '../../types/document';
-import type { DocumentStackParamList } from '../../navigation/types';
-import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
+import type { AppTabParamList, RootStackParamList } from '../../navigation/types';
+import {
+  colors,
+  fontFamilies,
+  radii,
+  shadows,
+  spacing,
+  textStyles,
+} from '../../theme';
 
-type DocumentListNavProp = NativeStackNavigationProp<DocumentStackParamList, 'DocumentList'>;
+type DocumentListNavProp = CompositeNavigationProp<
+  BottomTabNavigationProp<AppTabParamList, 'DocumentsTab'>,
+  NativeStackNavigationProp<RootStackParamList>
+>;
+
+type ActiveFilterPicker = 'status' | 'category' | 'tag' | null;
 
 const SPACES: { key: DocumentSpace; label: string }[] = [
   { key: '', label: 'ທັງໝົດ' },
@@ -35,8 +57,7 @@ const SPACES: { key: DocumentSpace; label: string }[] = [
   { key: 'public', label: 'ອົງກອນ' },
 ];
 
-const STATUS_FILTERS: { key: '' | DocumentStatus; label: string }[] = [
-  { key: '', label: 'ທຸກສະຖານະ' },
+const STATUS_OPTIONS: { key: DocumentStatus; label: string }[] = [
   { key: 'draft', label: 'ສະບັບຮ່າງ' },
   { key: 'review', label: 'ລໍຖ້າກວດສອບ' },
   { key: 'approved', label: 'ອະນຸມັດແລ້ວ' },
@@ -58,6 +79,7 @@ export const DocumentListScreen = () => {
   const [selectedStatus, setSelectedStatus] = useState<'' | DocumentStatus>('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [selectedTagId, setSelectedTagId] = useState<number | null>(null);
+  const [activePicker, setActivePicker] = useState<ActiveFilterPicker>(null);
   const [page, setPage] = useState(1);
   const [hasNextPage, setHasNextPage] = useState(false);
   const loadingMoreRef = useRef(false);
@@ -116,7 +138,9 @@ export const DocumentListScreen = () => {
         if (!append) {
           setDocuments([]);
         }
-        setErrorMessage(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍການເອກະສານໄດ້'));
+        setErrorMessage(
+          extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍການເອກະສານໄດ້')
+        );
       } finally {
         if (seq === requestSeqRef.current) {
           setLoading(false);
@@ -126,7 +150,13 @@ export const DocumentListScreen = () => {
         }
       }
     },
-    [debouncedSearch, selectedSpace, selectedStatus, selectedCategoryId, selectedTagId]
+    [
+      debouncedSearch,
+      selectedSpace,
+      selectedStatus,
+      selectedCategoryId,
+      selectedTagId,
+    ]
   );
 
   useEffect(() => {
@@ -136,150 +166,220 @@ export const DocumentListScreen = () => {
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
-      loadDocuments(1, false);
+      void loadDocuments(1, false);
     }, [loadDocuments])
   );
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadFilters();
-    loadDocuments(1, false);
+    void loadFilters();
+    void loadDocuments(1, false);
   };
 
   const onEndReached = () => {
-    if (!loadingMoreRef.current && !loadingMore && hasNextPage && !loading && !refreshing) {
+    if (
+      !loadingMoreRef.current &&
+      !loadingMore &&
+      hasNextPage &&
+      !loading &&
+      !refreshing
+    ) {
       loadingMoreRef.current = true;
       setLoadingMore(true);
-      loadDocuments(page + 1, true);
+      void loadDocuments(page + 1, true);
     }
   };
 
+  const hasActiveFilter = Boolean(
+    selectedStatus || selectedCategoryId !== null || selectedTagId !== null
+  );
+
+  const clearFilters = () => {
+    setSelectedStatus('');
+    setSelectedCategoryId(null);
+    setSelectedTagId(null);
+  };
+
+  const activeStatusLabel =
+    STATUS_OPTIONS.find((s) => s.key === selectedStatus)?.label || 'ສະຖານະ';
+  const activeCategoryLabel =
+    categories.find((c) => c.id === selectedCategoryId)?.name || 'ໝວດໝູ່';
+  const activeTagObj = tags.find((t) => t.id === selectedTagId);
+  const activeTagLabel = activeTagObj ? `#${activeTagObj.name}` : 'ປ້າຍກຳກັບ';
+
+  const getModalConfig = (): {
+    title: string;
+    allLabel: string;
+    options: FilterOptionItem[];
+    selectedKey: string | number | null;
+    onSelect: (key: string | number | null) => void;
+  } => {
+    if (activePicker === 'status') {
+      return {
+        title: 'ເລືອກສະຖານະເອກະສານ',
+        allLabel: 'ທຸກສະຖານະ',
+        options: STATUS_OPTIONS,
+        selectedKey: selectedStatus || null,
+        onSelect: (key) =>
+          setSelectedStatus((key as DocumentStatus | null) || ''),
+      };
+    }
+    if (activePicker === 'category') {
+      return {
+        title: 'ເລືອກໝວດໝູ່ເອກະສານ',
+        allLabel: 'ທຸກໝວດໝູ່',
+        options: categories.map((c) => ({ key: c.id, label: c.name })),
+        selectedKey: selectedCategoryId,
+        onSelect: (key) =>
+          setSelectedCategoryId(typeof key === 'number' ? key : null),
+      };
+    }
+    return {
+      title: 'ເລືອກປ້າຍກຳກັບ',
+      allLabel: 'ທຸກປ້າຍກຳກັບ',
+      options: tags.map((t) => ({ key: t.id, label: `#${t.name}` })),
+      selectedKey: selectedTagId,
+      onSelect: (key) =>
+        setSelectedTagId(typeof key === 'number' ? key : null),
+    };
+  };
+
+  const modalConfig = getModalConfig();
+
   return (
     <View style={styles.container}>
-      <View style={styles.searchBar}>
+      {/* Search + Segmented Space + Compact Selector Row */}
+      <View style={styles.controlsHeader}>
         <Input
           placeholder="ຄົ້ນຫາເອກະສານ..."
           value={search}
           onChangeText={setSearch}
           containerStyle={styles.searchInput}
+          leftIcon={<Search size={18} color={colors.textMuted} />}
         />
-      </View>
 
-      {/* Space Tabs */}
-      <View style={styles.spaceTabs}>
-        {SPACES.map((space) => {
-          const isActive = selectedSpace === space.key;
-          return (
-            <TouchableOpacity
-              key={space.key || 'all'}
-              style={[styles.spaceTab, isActive && styles.spaceTabActive]}
-              onPress={() => setSelectedSpace(space.key)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.spaceTabText, isActive && styles.spaceTabTextActive]}>
-                {space.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Status Filter Chips */}
-      <View style={styles.chipsContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipsScroll}
-        >
-          {STATUS_FILTERS.map((item) => {
-            const isActive = selectedStatus === item.key;
+        {/* Space Segmented Bar */}
+        <View style={styles.segmentedTrack}>
+          {SPACES.map((space) => {
+            const isActive = selectedSpace === space.key;
             return (
               <TouchableOpacity
-                key={item.key || 'all-status'}
-                style={[styles.chip, isActive && styles.chipActive]}
-                onPress={() => setSelectedStatus(item.key)}
-                activeOpacity={0.7}
+                key={space.key || 'all'}
+                style={[styles.segmentBtn, isActive && styles.segmentBtnActive]}
+                onPress={() => setSelectedSpace(space.key)}
+                activeOpacity={0.8}
               >
-                <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
-                  {item.label}
+                <Text
+                  style={[
+                    styles.segmentText,
+                    isActive && styles.segmentTextActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {space.label}
                 </Text>
               </TouchableOpacity>
             );
           })}
+        </View>
+
+        {/* Single-Line Filter Selector Bar */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.selectorRow}
+        >
+          <TouchableOpacity
+            style={[
+              styles.selectorBtn,
+              Boolean(selectedStatus) && styles.selectorBtnActive,
+            ]}
+            onPress={() => setActivePicker('status')}
+            activeOpacity={0.75}
+          >
+            <Text
+              style={[
+                styles.selectorText,
+                Boolean(selectedStatus) && styles.selectorTextActive,
+              ]}
+              numberOfLines={1}
+            >
+              {activeStatusLabel}
+            </Text>
+            <ChevronDown
+              size={15}
+              color={selectedStatus ? colors.primary : colors.textSubtle}
+            />
+          </TouchableOpacity>
+
+          {categories.length > 0 && (
+            <TouchableOpacity
+              style={[
+                styles.selectorBtn,
+                selectedCategoryId !== null && styles.selectorBtnActive,
+              ]}
+              onPress={() => setActivePicker('category')}
+              activeOpacity={0.75}
+            >
+              <Text
+                style={[
+                  styles.selectorText,
+                  selectedCategoryId !== null && styles.selectorTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                {activeCategoryLabel}
+              </Text>
+              <ChevronDown
+                size={15}
+                color={
+                  selectedCategoryId !== null
+                    ? colors.primary
+                    : colors.textSubtle
+                }
+              />
+            </TouchableOpacity>
+          )}
+
+          {tags.length > 0 && (
+            <TouchableOpacity
+              style={[
+                styles.selectorBtn,
+                selectedTagId !== null && styles.selectorBtnActive,
+              ]}
+              onPress={() => setActivePicker('tag')}
+              activeOpacity={0.75}
+            >
+              <Text
+                style={[
+                  styles.selectorText,
+                  selectedTagId !== null && styles.selectorTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                {activeTagLabel}
+              </Text>
+              <ChevronDown
+                size={15}
+                color={
+                  selectedTagId !== null ? colors.primary : colors.textSubtle
+                }
+              />
+            </TouchableOpacity>
+          )}
+
+          {hasActiveFilter && (
+            <TouchableOpacity
+              style={styles.resetBtn}
+              onPress={clearFilters}
+              activeOpacity={0.75}
+            >
+              <RotateCcw size={13} color={colors.danger} />
+              <Text style={styles.resetText}>ລ້າງ</Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
       </View>
-
-      {/* Category Filter Chips */}
-      {categories.length > 0 && (
-        <View style={styles.chipsContainer}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipsScroll}
-          >
-            <TouchableOpacity
-              style={[styles.chip, selectedCategoryId === null && styles.chipActive]}
-              onPress={() => setSelectedCategoryId(null)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.chipText, selectedCategoryId === null && styles.chipTextActive]}>
-                ໝວດໝູ່ທັງໝົດ
-              </Text>
-            </TouchableOpacity>
-            {categories.map((cat) => {
-              const isActive = selectedCategoryId === cat.id;
-              return (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[styles.chip, isActive && styles.chipActive]}
-                  onPress={() => setSelectedCategoryId(isActive ? null : cat.id)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
-                    {cat.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* Tag Filter Chips */}
-      {tags.length > 0 && (
-        <View style={styles.chipsContainer}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipsScroll}
-          >
-            <TouchableOpacity
-              style={[styles.chip, selectedTagId === null && styles.chipActive]}
-              onPress={() => setSelectedTagId(null)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.chipText, selectedTagId === null && styles.chipTextActive]}>
-                ປ້າຍທັງໝົດ
-              </Text>
-            </TouchableOpacity>
-            {tags.map((tag) => {
-              const isActive = selectedTagId === tag.id;
-              return (
-                <TouchableOpacity
-                  key={tag.id}
-                  style={[styles.chip, isActive && styles.chipActive]}
-                  onPress={() => setSelectedTagId(isActive ? null : tag.id)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
-                    #{tag.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
 
       {loading ? (
         <View style={styles.center}>
@@ -292,7 +392,7 @@ export const DocumentListScreen = () => {
             title="ລອງໃໝ່"
             onPress={() => {
               setLoading(true);
-              loadDocuments(1, false);
+              void loadDocuments(1, false);
             }}
             style={styles.retryButton}
           />
@@ -304,16 +404,24 @@ export const DocumentListScreen = () => {
           renderItem={({ item }) => (
             <DocumentCard
               document={item}
-              onPress={() => navigation.navigate('DocumentDetail', { id: item.id })}
+              onPress={() =>
+                navigation.navigate('DocumentDetail', { id: item.id })
+              }
             />
           )}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
           onEndReached={onEndReached}
           onEndReachedThreshold={0.4}
           ListFooterComponent={
             loadingMore ? (
-              <ActivityIndicator size="small" color={colors.primary} style={styles.footerLoader} />
+              <ActivityIndicator
+                size="small"
+                color={colors.primary}
+                style={styles.footerLoader}
+              />
             ) : undefined
           }
           ListEmptyComponent={
@@ -323,6 +431,16 @@ export const DocumentListScreen = () => {
           }
         />
       )}
+
+      <FilterOptionModal
+        visible={activePicker !== null}
+        title={modalConfig.title}
+        allLabel={modalConfig.allLabel}
+        options={modalConfig.options}
+        selectedKey={modalConfig.selectedKey}
+        onSelect={modalConfig.onSelect}
+        onClose={() => setActivePicker(null)}
+      />
     </View>
   );
 };
@@ -332,70 +450,95 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  searchBar: {
+  controlsHeader: {
+    backgroundColor: colors.surface,
     paddingHorizontal: spacing.base,
     paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: spacing.sm,
   },
   searchInput: {
-    marginBottom: spacing.sm,
+    marginBottom: 0,
   },
-  spaceTabs: {
+  segmentedTrack: {
     flexDirection: 'row',
-    paddingHorizontal: spacing.base,
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  spaceTab: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.sm,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
+    borderRadius: radii.pill,
+    padding: 4,
     borderWidth: 1,
     borderColor: colors.border,
-    alignItems: 'center',
   },
-  spaceTabActive: {
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: colors.primary,
+    ...shadows.sm,
+  },
+  segmentText: {
+    fontFamily: fontFamilies.laoMedium,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.textSubtle,
+  },
+  segmentTextActive: {
+    fontFamily: fontFamilies.laoBold,
+    color: colors.onPrimary,
+  },
+  selectorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: 2,
+  },
+  selectorBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  selectorBtnActive: {
     backgroundColor: colors.primaryLight,
     borderColor: colors.primary,
   },
-  spaceTabText: {
+  selectorText: {
     fontFamily: fontFamilies.laoMedium,
     fontSize: 13,
-    lineHeight: 20,
-    color: colors.textSubtle,
+    lineHeight: 18,
+    color: colors.textSecondary,
+    maxWidth: 130,
   },
-  spaceTabTextActive: {
-    fontFamily: fontFamilies.laoBold,
+  selectorTextActive: {
+    fontFamily: fontFamilies.laoSemiBold,
     color: colors.primary,
   },
-  chipsContainer: {
-    paddingVertical: spacing.xs,
-  },
-  chipsScroll: {
-    paddingHorizontal: spacing.base,
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+  resetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.dangerLight,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.danger,
   },
-  chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  chipText: {
-    fontFamily: fontFamilies.laoMedium,
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.textSubtle,
-  },
-  chipTextActive: {
+  resetText: {
     fontFamily: fontFamilies.laoSemiBold,
-    color: colors.onPrimary,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.danger,
   },
   list: {
     padding: spacing.base,

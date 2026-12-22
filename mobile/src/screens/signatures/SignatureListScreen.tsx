@@ -9,7 +9,12 @@ import {
   RefreshControl,
   Modal,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import {
+  useFocusEffect,
+  useNavigation,
+  type CompositeNavigationProp,
+} from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PenTool, Clock, XCircle, CheckCircle2 } from 'lucide-react-native';
 import { Button } from '../../components/common/Button';
@@ -18,10 +23,16 @@ import { signaturesApi } from '../../services/api/signatures.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import { showAlert } from '../../services/alertHelper';
 import type { SignatureRequest } from '../../types/document';
-import type { SignatureStackParamList } from '../../navigation/types';
+import type {
+  AppTabParamList,
+  RootStackParamList,
+} from '../../navigation/types';
 import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
-type SignatureListNavProp = NativeStackNavigationProp<SignatureStackParamList, 'SignatureList'>;
+type SignatureListNavProp = CompositeNavigationProp<
+  BottomTabNavigationProp<AppTabParamList, 'SignaturesTab'>,
+  NativeStackNavigationProp<RootStackParamList>
+>;
 type SignatureTab = 'pending' | 'sent';
 
 export const SignatureListScreen = () => {

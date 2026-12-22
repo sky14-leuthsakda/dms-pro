@@ -6,24 +6,36 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
+  Modal,
+  KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import type { NavigationProp, ParamListBase } from '@react-navigation/native';
+import {
+  useNavigation,
+  type CompositeNavigationProp,
+} from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import {
-  User,
-  ShieldCheck,
-  Mail,
-  Building2,
+  Bell,
   Camera,
-  Lock,
-  KeyRound,
-  PenTool,
-  Stamp,
   ChevronRight,
   Eye,
   EyeOff,
+  Globe,
+  History,
+  KeyRound,
+  Lock,
+  LogOut,
+  PenTool,
+  ShieldCheck,
+  Stamp,
+  Trash2,
+  User as UserIcon,
+  X,
 } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
@@ -33,31 +45,108 @@ import { authApi } from '../../services/api/auth.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import { showAlert, showConfirm } from '../../services/alertHelper';
 import type { Setup2FAResponse } from '../../types/auth';
-import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
+import type {
+  AppTabParamList,
+  RootStackParamList,
+} from '../../navigation/types';
+import {
+  colors,
+  fontFamilies,
+  radii,
+  shadows,
+  spacing,
+  textStyles,
+} from '../../theme';
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
-const ALLOWED_IMAGE_MIME = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
-const ALLOWED_IMAGE_EXT = /\.(png|jpe?g|webp)$/i;
+const ALLOWED_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+const ALLOWED_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
 
 const ROLE_LABELS: Record<string, string> = {
-  admin: 'ຜູ້ດູແລລະບົບ (Admin)',
-  ceo: 'ຜູ້ບໍລິຫານ (CEO)',
-  manager: 'ຫົວໜ້າພະແນກ (Manager)',
-  editor: 'ຜູ້ຈັດການເນື້ອຫາ (Editor)',
-  user: 'ພະນັກງານ',
+  admin: 'ຜູ້ດູແລລະບົບ',
+  ceo: 'ຜູ້ອຳນວຍການ',
+  manager: 'ຫົວໜ້າພະແນກ',
+  employee: 'ພະນັກງານ',
 };
 
 const isValidImageAsset = (asset: DocumentPicker.DocumentPickerAsset): boolean => {
-  if (asset.mimeType && ALLOWED_IMAGE_MIME.includes(asset.mimeType.toLowerCase())) {
-    return true;
-  }
-  return Boolean(asset.name && ALLOWED_IMAGE_EXT.test(asset.name));
+  const mime = (asset.mimeType || '').toLowerCase();
+  const name = (asset.name || '').toLowerCase();
+  return (
+    ALLOWED_IMAGE_MIME_TYPES.includes(mime) ||
+    ALLOWED_IMAGE_EXTENSIONS.some((ext) => name.endsWith(ext))
+  );
 };
 
+interface SettingsRowProps {
+  icon: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  rightText?: string;
+  badgeText?: string;
+  badgeTone?: 'success' | 'warning';
+  isLast?: boolean;
+  onPress: () => void;
+}
+
+const SettingsRow: React.FC<SettingsRowProps> = ({
+  icon,
+  title,
+  subtitle,
+  rightText,
+  badgeText,
+  badgeTone = 'warning',
+  isLast = false,
+  onPress,
+}) => (
+  <TouchableOpacity
+    style={[styles.rowItem, !isLast && styles.rowBorder]}
+    onPress={onPress}
+    activeOpacity={0.7}
+  >
+    <View style={styles.rowIconWrap}>{icon}</View>
+    <View style={styles.rowTextWrap}>
+      <Text style={styles.rowTitle}>{title}</Text>
+      {Boolean(subtitle) && <Text style={styles.rowSubtitle}>{subtitle}</Text>}
+    </View>
+    {Boolean(badgeText) && (
+      <View
+        style={[
+          styles.rowBadge,
+          {
+            backgroundColor:
+              badgeTone === 'success' ? colors.successLight : colors.warningLight,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.rowBadgeText,
+            { color: badgeTone === 'success' ? colors.success : colors.warning },
+          ]}
+        >
+          {badgeText}
+        </Text>
+      </View>
+    )}
+    {Boolean(rightText) && <Text style={styles.rowRightText}>{rightText}</Text>}
+    <ChevronRight size={18} color={colors.textMuted} />
+  </TouchableOpacity>
+);
+
+type ActiveModal = 'account' | 'password' | 'security' | null;
+
+type ProfileNavProp = CompositeNavigationProp<
+  BottomTabNavigationProp<AppTabParamList, 'ProfileTab'>,
+  NativeStackNavigationProp<RootStackParamList>
+>;
+
 export const ProfileScreen = () => {
-  const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const navigation = useNavigation<ProfileNavProp>();
+  const insets = useSafeAreaInsets();
   const { user, avatarVersion, refreshProfile, logout } = useAuth();
 
+  const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
@@ -105,15 +194,21 @@ export const ProfileScreen = () => {
   const roleLabel = (user?.role && ROLE_LABELS[user.role]) || user?.role || 'ພະນັກງານ';
   const is2faEnabled = Boolean(user?.is2faEnabled);
   const isPrivilegedRole = user?.role === 'ceo' || user?.role === 'admin';
+  const canViewAuditLogs =
+    user?.role === 'admin' || user?.role === 'manager' || user?.role === 'ceo';
 
-  // Navigate safely whether ProfileScreen is mounted inside ProfileTab or Profile drawer route
-  const navigateToDrawerScreen = (screenName: 'PersonalSignatures' | 'OrganizationStamps') => {
-    const parentNav = navigation.getParent<NavigationProp<ParamListBase>>();
-    if (parentNav && parentNav.getState()?.routeNames?.includes(screenName)) {
-      parentNav.navigate(screenName);
-      return;
-    }
+  const navigateToTarget = (
+    screenName:
+      | 'PersonalSignatures'
+      | 'OrganizationStamps'
+      | 'Trash'
+      | 'AuditLogs'
+  ) => {
     navigation.navigate(screenName);
+  };
+
+  const navigateToNotifications = () => {
+    navigation.navigate('NotificationList');
   };
 
   const handlePickAndUploadAvatar = async () => {
@@ -311,560 +406,639 @@ export const ProfileScreen = () => {
     );
   };
 
+  const closeModal = () => {
+    setActiveModal(null);
+    setProfileError(null);
+    setProfileSuccess(null);
+    setPasswordError(null);
+    setPasswordSuccess(null);
+    setTwoFaError(null);
+    setTwoFaSuccess(null);
+  };
+
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      {/* Profile Header & Avatar */}
-      <View style={styles.headerCard}>
-        <View style={styles.avatarSection}>
-          <ProtectedImage
-            uri={user?.avatarUrl}
-            refreshKey={avatarVersion}
-            resizeMode="cover"
-            style={styles.avatarImage}
-            containerStyle={styles.avatarCircle}
-            fallback={<User size={40} color={colors.primary} />}
-          />
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.base },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Clean Centered Avatar + Name + Role Header */}
+        <View style={styles.profileHero}>
           <TouchableOpacity
-            style={styles.avatarButton}
+            style={styles.avatarTouch}
             onPress={handlePickAndUploadAvatar}
             disabled={uploadingAvatar}
-            activeOpacity={0.75}
+            activeOpacity={0.8}
           >
-            <Camera size={16} color={colors.primary} />
-            <Text style={styles.avatarButtonText}>
-              {uploadingAvatar ? 'ກຳລັງອັບໂຫຼດ...' : 'ປ່ຽນຮູບໂປຣໄຟລ໌'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {Boolean(avatarError) && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>{avatarError}</Text>
-          </View>
-        )}
-
-        <Text style={styles.name}>{user?.fullName || user?.username || '-'}</Text>
-        <View style={styles.rolePill}>
-          <Text style={styles.rolePillText}>{roleLabel}</Text>
-        </View>
-
-        <View style={styles.metaList}>
-          <View style={styles.metaRow}>
-            <Mail size={16} color={colors.textSubtle} />
-            <Text style={styles.metaText}>{user?.email || 'ບໍ່ໄດ້ລະບຸອີເມວ'}</Text>
-          </View>
-          <View style={styles.metaRow}>
-            <Building2 size={16} color={colors.textSubtle} />
-            <Text style={styles.metaText}>
-              ພະແນກ: {user?.department || 'ບໍ່ໄດ້ສັງກັດພະແນກ'}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Navigation Shortcuts */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>ລາຍເຊັນ ແລະ ຕາຈຳ</Text>
-
-        <TouchableOpacity
-          style={styles.shortcutRow}
-          onPress={() => navigateToDrawerScreen('PersonalSignatures')}
-          activeOpacity={0.7}
-        >
-          <View style={styles.shortcutLeft}>
-            <View style={styles.shortcutIconWrap}>
-              <PenTool size={18} color={colors.primary} />
-            </View>
-            <View style={styles.shortcutTextWrap}>
-              <Text style={styles.shortcutTitle}>ລາຍເຊັນສ່ວນຕົວ</Text>
-              <Text style={styles.shortcutSub}>ເພີ່ມ, ແກ້ໄຂ ແລະ ຕັ້ງຄ່າລາຍເຊັນຫຼັກ</Text>
-            </View>
-          </View>
-          <ChevronRight size={18} color={colors.textMuted} />
-        </TouchableOpacity>
-
-        {isPrivilegedRole && (
-          <>
-            <View style={styles.divider} />
-            <TouchableOpacity
-              style={styles.shortcutRow}
-              onPress={() => navigateToDrawerScreen('OrganizationStamps')}
-              activeOpacity={0.7}
-            >
-              <View style={styles.shortcutLeft}>
-                <View style={styles.shortcutIconWrap}>
-                  <Stamp size={18} color={colors.primary} />
-                </View>
-                <View style={styles.shortcutTextWrap}>
-                  <Text style={styles.shortcutTitle}>ຕາຈຳອົງກອນ ແລະ ພະແນກ</Text>
-                  <Text style={styles.shortcutSub}>ຈັດການຕາຈຳສຳລັບ CEO / Admin</Text>
-                </View>
-              </View>
-              <ChevronRight size={18} color={colors.textMuted} />
-            </TouchableOpacity>
-          </>
-        )}
-      </View>
-
-      {/* Edit Profile Details */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>ແກ້ໄຂຂໍ້ມູນສ່ວນຕົວ</Text>
-
-        {Boolean(profileError) && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>{profileError}</Text>
-          </View>
-        )}
-        {Boolean(profileSuccess) && (
-          <View style={styles.successBanner}>
-            <Text style={styles.successBannerText}>{profileSuccess}</Text>
-          </View>
-        )}
-
-        <Input
-          label="ຊື່ແທ້"
-          placeholder="ປ້ອນຊື່..."
-          value={firstName}
-          onChangeText={setFirstName}
-        />
-        <Input
-          label="ນາມສະກຸນ"
-          placeholder="ປ້ອນນາມສະກຸນ..."
-          value={lastName}
-          onChangeText={setLastName}
-        />
-        <Input
-          label="ອີເມວ"
-          placeholder="example@domain.com"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-
-        <Button
-          title="ບັນທຶກຂໍ້ມູນສ່ວນຕົວ"
-          onPress={handleUpdateProfile}
-          loading={savingProfile}
-        />
-      </View>
-
-      {/* Change Password */}
-      <View style={styles.card}>
-        <View style={styles.sectionHeaderRow}>
-          <Lock size={18} color={colors.primary} />
-          <Text style={styles.sectionTitleNoMargin}>ປ່ຽນລະຫັດຜ່ານ</Text>
-        </View>
-
-        {Boolean(passwordError) && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>{passwordError}</Text>
-          </View>
-        )}
-        {Boolean(passwordSuccess) && (
-          <View style={styles.successBanner}>
-            <Text style={styles.successBannerText}>{passwordSuccess}</Text>
-          </View>
-        )}
-
-        <Input
-          label="ລະຫັດຜ່ານປັດຈຸບັນ"
-          placeholder="ປ້ອນລະຫັດຜ່ານປັດຈຸບັນ"
-          value={currentPassword}
-          onChangeText={setCurrentPassword}
-          secureTextEntry={!showCurrentPwd}
-          rightAccessory={
-            <TouchableOpacity onPress={() => setShowCurrentPwd((v) => !v)}>
-              {showCurrentPwd ? (
-                <EyeOff size={18} color={colors.textSubtle} />
-              ) : (
-                <Eye size={18} color={colors.textSubtle} />
-              )}
-            </TouchableOpacity>
-          }
-        />
-        <Input
-          label="ລະຫັດຜ່ານໃໝ່"
-          placeholder="ປ້ອນລະຫັດຜ່ານໃໝ່"
-          value={newPassword}
-          onChangeText={setNewPassword}
-          secureTextEntry={!showNewPwd}
-          rightAccessory={
-            <TouchableOpacity onPress={() => setShowNewPwd((v) => !v)}>
-              {showNewPwd ? (
-                <EyeOff size={18} color={colors.textSubtle} />
-              ) : (
-                <Eye size={18} color={colors.textSubtle} />
-              )}
-            </TouchableOpacity>
-          }
-        />
-        <Input
-          label="ຢືນຢັນລະຫັດຜ່ານໃໝ່"
-          placeholder="ປ້ອນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ"
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          secureTextEntry={!showConfirmPwd}
-          rightAccessory={
-            <TouchableOpacity onPress={() => setShowConfirmPwd((v) => !v)}>
-              {showConfirmPwd ? (
-                <EyeOff size={18} color={colors.textSubtle} />
-              ) : (
-                <Eye size={18} color={colors.textSubtle} />
-              )}
-            </TouchableOpacity>
-          }
-        />
-
-        <Button
-          title="ປ່ຽນລະຫັດຜ່ານ"
-          variant="secondary"
-          onPress={handleChangePassword}
-          loading={savingPassword}
-        />
-      </View>
-
-      {/* 2FA Management */}
-      <View style={styles.card}>
-        <View style={styles.twoFaHeader}>
-          <View style={styles.sectionHeaderRowNoMargin}>
-            <ShieldCheck
-              size={18}
-              color={is2faEnabled ? colors.success : colors.warning}
+            <ProtectedImage
+              uri={user?.avatarUrl}
+              refreshKey={avatarVersion}
+              resizeMode="cover"
+              style={styles.avatarImage}
+              containerStyle={styles.avatarCircle}
+              fallback={<UserIcon size={44} color={colors.primary} />}
             />
-            <Text style={styles.sectionTitleNoMargin}>ຄວາມປອດໄພ 2FA</Text>
+            <View style={styles.cameraBadge}>
+              {uploadingAvatar ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Camera size={14} color={colors.onPrimary} />
+              )}
+            </View>
+          </TouchableOpacity>
+
+          <Text style={styles.name}>{user?.fullName || user?.username || '-'}</Text>
+          <Text style={styles.identityMeta}>
+            {user?.email || user?.username || '-'}
+            {user?.department ? ` • ${user.department}` : ''}
+          </Text>
+          <View style={styles.rolePill}>
+            <Text style={styles.rolePillText}>{roleLabel}</Text>
           </View>
-          <View
-            style={[
-              styles.statusBadge,
-              {
-                backgroundColor: is2faEnabled
-                  ? colors.successLight
-                  : colors.warningLight,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.statusBadgeText,
-                { color: is2faEnabled ? colors.success : colors.warning },
-              ]}
-            >
-              {is2faEnabled ? 'ເປີດໃຊ້ງານ' : 'ຍັງບໍ່ໄດ້ເປີດ'}
-            </Text>
-          </View>
+
+          {Boolean(avatarError) && (
+            <View style={[styles.errorBanner, styles.heroError]}>
+              <Text style={styles.errorBannerText}>{avatarError}</Text>
+            </View>
+          )}
         </View>
 
-        {Boolean(twoFaError) && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>{twoFaError}</Text>
-          </View>
-        )}
-        {Boolean(twoFaSuccess) && (
-          <View style={styles.successBanner}>
-            <Text style={styles.successBannerText}>{twoFaSuccess}</Text>
-          </View>
-        )}
-
-        {!is2faEnabled ? (
-          !setupData ? (
-            <View>
-              <Text style={styles.helperText}>
-                ເພີ່ມຄວາມປອດໄພໃຫ້ບັນຊີດ້ວຍລະຫັດ TOTP 6 ຕົວເລກຈາກແອັບ Authenticator
-              </Text>
-              <Button
-                title="ຕັ້ງຄ່າ 2FA"
-                onPress={handleStart2faSetup}
-                loading={loading2faSetup}
+        {/* Section 1: Account */}
+        <Text style={styles.groupHeading}>ບັນຊີ ແລະ ຄວາມປອດໄພ</Text>
+        <View style={styles.groupCard}>
+          <SettingsRow
+            icon={<UserIcon size={19} color={colors.textPrimary} />}
+            title="ຂໍ້ມູນສ່ວນຕົວ"
+            subtitle={user?.email || 'ອັບເດດຊື່, ນາມສະກຸນ ແລະ ອີເມວ'}
+            onPress={() => setActiveModal('account')}
+          />
+          <SettingsRow
+            icon={
+              <ShieldCheck
+                size={19}
+                color={is2faEnabled ? colors.success : colors.warning}
               />
-            </View>
-          ) : (
-            <View>
-              <Text style={styles.helperText}>
-                ສະແກນ QR ດ້ວຍແອັບ Authenticator ຫຼື ນຳໃຊ້ລະຫັດລັບດ້ານລຸ່ມ ແລ້ວປ້ອນລະຫັດ 6 ຕົວເລກເພື່ອຢືນຢັນ
-              </Text>
+            }
+            title="ການຢືນຢັນ 2 ຂັ້ນຕອນ 2FA"
+            badgeText={is2faEnabled ? 'ເປີດແລ້ວ' : 'ຍັງບໍ່ເປີດ'}
+            badgeTone={is2faEnabled ? 'success' : 'warning'}
+            onPress={() => setActiveModal('security')}
+          />
+          <SettingsRow
+            icon={<Lock size={19} color={colors.textPrimary} />}
+            title="ປ່ຽນລະຫັດຜ່ານ"
+            onPress={() => setActiveModal('password')}
+            isLast
+          />
+        </View>
 
-              {Boolean(setupData.qrCodeBase64) && (
-                <View style={styles.qrContainer}>
-                  <Image
-                    source={{
-                      uri: `data:image/png;base64,${setupData.qrCodeBase64}`,
-                    }}
-                    style={styles.qrImage}
-                    resizeMode="contain"
+        {/* Section 2: Signatures & Stamps */}
+        <Text style={styles.groupHeading}>ລາຍເຊັນ ແລະ ຕາຈຳ</Text>
+        <View style={styles.groupCard}>
+          <SettingsRow
+            icon={<PenTool size={19} color={colors.primary} />}
+            title="ລາຍເຊັນສ່ວນຕົວ"
+            subtitle="ຈັດການລາຍເຊັນປະຈຳຕົວ ແລະ ລາຍເຊັນຫຼັກ"
+            onPress={() => navigateToTarget('PersonalSignatures')}
+            isLast={!isPrivilegedRole}
+          />
+          {isPrivilegedRole && (
+            <SettingsRow
+              icon={<Stamp size={19} color={colors.primary} />}
+              title="ຕາຈຳອົງກອນ ແລະ ພະແນກ"
+              subtitle="ສຳລັບຜູ້ອຳນວຍການ ແລະ ຜູ້ດູແລລະບົບ"
+              onPress={() => navigateToTarget('OrganizationStamps')}
+              isLast
+            />
+          )}
+        </View>
+
+        {/* Section 3: Preferences & System */}
+        <Text style={styles.groupHeading}>ການຕັ້ງຄ່າ ແລະ ລະບົບ</Text>
+        <View style={styles.groupCard}>
+          <SettingsRow
+            icon={<Bell size={19} color={colors.textPrimary} />}
+            title="ການແຈ້ງເຕືອນ"
+            onPress={navigateToNotifications}
+          />
+          <SettingsRow
+            icon={<Globe size={19} color={colors.textPrimary} />}
+            title="ພາສາຂອງແອັບ"
+            rightText="ພາສາລາວ"
+            onPress={() =>
+              showAlert('ພາສາຂອງລະບົບ', 'ເວີຊັນປັດຈຸບັນຕັ້ງຄ່າເປັນພາສາລາວມາດຕະຖານ')
+            }
+          />
+          <SettingsRow
+            icon={<Trash2 size={19} color={colors.danger} />}
+            title="ຖັງຂີ້ເຫຍື້ອ"
+            onPress={() => navigateToTarget('Trash')}
+            isLast={!canViewAuditLogs}
+          />
+          {canViewAuditLogs && (
+            <SettingsRow
+              icon={<History size={19} color={colors.textPrimary} />}
+              title="ບັນທຶກການນຳໃຊ້ລະບົບ"
+              onPress={() => navigateToTarget('AuditLogs')}
+              isLast
+            />
+          )}
+        </View>
+
+        {/* Sign Out Card */}
+        <TouchableOpacity
+          style={styles.logoutCard}
+          onPress={handleLogout}
+          activeOpacity={0.75}
+        >
+          <LogOut size={19} color={colors.danger} />
+          <Text style={styles.logoutText}>ອອກຈາກລະບົບ</Text>
+        </TouchableOpacity>
+      </ScrollView>
+
+      {/* Sub-Panels Modal (Account Info / Password / 2FA) */}
+      <Modal
+        visible={activeModal !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={closeModal}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {activeModal === 'account'
+                  ? 'ຂໍ້ມູນສ່ວນຕົວ'
+                  : activeModal === 'password'
+                    ? 'ປ່ຽນລະຫັດຜ່ານ'
+                    : 'ການຢືນຢັນ 2 ຂັ້ນຕອນ 2FA'}
+              </Text>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={closeModal}
+                accessibilityLabel="ປິດໜ້າຕ່າງ"
+              >
+                <X size={20} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {activeModal === 'account' && (
+                <View>
+                  {Boolean(profileError) && (
+                    <View style={styles.errorBanner}>
+                      <Text style={styles.errorBannerText}>{profileError}</Text>
+                    </View>
+                  )}
+                  {Boolean(profileSuccess) && (
+                    <View style={styles.successBanner}>
+                      <Text style={styles.successBannerText}>{profileSuccess}</Text>
+                    </View>
+                  )}
+
+                  <Input
+                    label="ຊື່ແທ້"
+                    placeholder="ປ້ອນຊື່..."
+                    value={firstName}
+                    onChangeText={setFirstName}
+                  />
+                  <Input
+                    label="ນາມສະກຸນ"
+                    placeholder="ປ້ອນນາມສະກຸນ..."
+                    value={lastName}
+                    onChangeText={setLastName}
+                  />
+                  <Input
+                    label="ອີເມວ"
+                    placeholder="example@domain.com"
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                  />
+
+                  <Button
+                    title="ບັນທຶກຂໍ້ມູນສ່ວນຕົວ"
+                    onPress={handleUpdateProfile}
+                    loading={savingProfile}
                   />
                 </View>
               )}
 
-              {Boolean(setupData.secretKey) && (
-                <View style={styles.secretBox}>
-                  <View style={styles.secretLabelRow}>
-                    <KeyRound size={14} color={colors.textSubtle} />
-                    <Text style={styles.secretLabel}>
-                      ລະຫັດລັບ (ກົດຄ້າງເພື່ອຄັດລອກ):
-                    </Text>
-                  </View>
-                  <Text selectable style={styles.secretKeyText}>
-                    {setupData.secretKey}
-                  </Text>
+              {activeModal === 'password' && (
+                <View>
+                  {Boolean(passwordError) && (
+                    <View style={styles.errorBanner}>
+                      <Text style={styles.errorBannerText}>{passwordError}</Text>
+                    </View>
+                  )}
+                  {Boolean(passwordSuccess) && (
+                    <View style={styles.successBanner}>
+                      <Text style={styles.successBannerText}>{passwordSuccess}</Text>
+                    </View>
+                  )}
+
+                  <Input
+                    label="ລະຫັດຜ່ານປັດຈຸບັນ"
+                    placeholder="ປ້ອນລະຫັດຜ່ານປັດຈຸບັນ"
+                    value={currentPassword}
+                    onChangeText={setCurrentPassword}
+                    secureTextEntry={!showCurrentPwd}
+                    rightAccessory={
+                      <TouchableOpacity onPress={() => setShowCurrentPwd((v) => !v)}>
+                        {showCurrentPwd ? (
+                          <EyeOff size={18} color={colors.textSubtle} />
+                        ) : (
+                          <Eye size={18} color={colors.textSubtle} />
+                        )}
+                      </TouchableOpacity>
+                    }
+                  />
+                  <Input
+                    label="ລະຫັດຜ່ານໃໝ່"
+                    placeholder="ປ້ອນລະຫັດຜ່ານໃໝ່"
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    secureTextEntry={!showNewPwd}
+                    rightAccessory={
+                      <TouchableOpacity onPress={() => setShowNewPwd((v) => !v)}>
+                        {showNewPwd ? (
+                          <EyeOff size={18} color={colors.textSubtle} />
+                        ) : (
+                          <Eye size={18} color={colors.textSubtle} />
+                        )}
+                      </TouchableOpacity>
+                    }
+                  />
+                  <Input
+                    label="ຢືນຢັນລະຫັດຜ່ານໃໝ່"
+                    placeholder="ປ້ອນລະຫັດຜ່ານໃໝ່ອີກຄັ້ງ"
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry={!showConfirmPwd}
+                    rightAccessory={
+                      <TouchableOpacity onPress={() => setShowConfirmPwd((v) => !v)}>
+                        {showConfirmPwd ? (
+                          <EyeOff size={18} color={colors.textSubtle} />
+                        ) : (
+                          <Eye size={18} color={colors.textSubtle} />
+                        )}
+                      </TouchableOpacity>
+                    }
+                  />
+
+                  <Button
+                    title="ບັນທຶກລະຫັດຜ່ານໃໝ່"
+                    onPress={handleChangePassword}
+                    loading={savingPassword}
+                  />
                 </View>
               )}
 
-              <Input
-                label="ລະຫັດຢືນຢັນ TOTP 6 ຕົວເລກ"
-                placeholder="000000"
-                value={totpCode}
-                onChangeText={(text) => setTotpCode(text.replace(/[^0-9]/g, ''))}
-                keyboardType="number-pad"
-                maxLength={6}
-                style={styles.totpInput}
-              />
-
-              <View style={styles.actionRow}>
-                <Button
-                  title="ຍົກເລີກ"
-                  variant="outline"
-                  onPress={() => {
-                    setSetupData(null);
-                    setTotpCode('');
-                    setTwoFaError(null);
-                  }}
-                  style={styles.flexBtn}
-                />
-                <Button
-                  title="ຢືນຢັນເປີດໃຊ້ 2FA"
-                  onPress={handleConfirm2faSetup}
-                  loading={confirming2fa}
-                  style={styles.flexBtn}
-                />
-              </View>
-            </View>
-          )
-        ) : (
-          <View>
-            <Text style={styles.helperText}>
-              ຫາກຕ້ອງການປິດການໃຊ້ງານ 2FA ກະລຸນາຢືນຢັນດ້ວຍລະຫັດຜ່ານປັດຈຸບັນ
-            </Text>
-            <Input
-              label="ລະຫັດຜ່ານປັດຈຸບັນ *"
-              placeholder="ປ້ອນລະຫັດຜ່ານ"
-              value={disablePassword}
-              onChangeText={setDisablePassword}
-              secureTextEntry={!showDisablePwd}
-              rightAccessory={
-                <TouchableOpacity onPress={() => setShowDisablePwd((v) => !v)}>
-                  {showDisablePwd ? (
-                    <EyeOff size={18} color={colors.textSubtle} />
-                  ) : (
-                    <Eye size={18} color={colors.textSubtle} />
+              {activeModal === 'security' && (
+                <View>
+                  {Boolean(twoFaError) && (
+                    <View style={styles.errorBanner}>
+                      <Text style={styles.errorBannerText}>{twoFaError}</Text>
+                    </View>
                   )}
-                </TouchableOpacity>
-              }
-            />
-            <Input
-              label="ລະຫັດ TOTP 6 ຕົວເລກ (ທາງເລືອກ)"
-              placeholder="000000"
-              value={disableCode}
-              onChangeText={(text) => setDisableCode(text.replace(/[^0-9]/g, ''))}
-              keyboardType="number-pad"
-              maxLength={6}
-              style={styles.totpInput}
-            />
-            <Button
-              title="ປິດການໃຊ້ງານ 2FA"
-              variant="danger"
-              onPress={handleDisable2fa}
-              loading={disabling2fa}
-            />
-          </View>
-        )}
-      </View>
+                  {Boolean(twoFaSuccess) && (
+                    <View style={styles.successBanner}>
+                      <Text style={styles.successBannerText}>{twoFaSuccess}</Text>
+                    </View>
+                  )}
 
-      {/* Logout */}
-      <Button
-        title="ອອກຈາກລະບົບ"
-        variant="danger"
-        onPress={handleLogout}
-        style={styles.logoutBtn}
-      />
-    </ScrollView>
+                  {!is2faEnabled ? (
+                    !setupData ? (
+                      <View>
+                        <Text style={styles.helperText}>
+                          ເພີ່ມຄວາມປອດໄພໃຫ້ບັນຊີດ້ວຍລະຫັດ TOTP 6 ຕົວເລກຈາກແອັບ Authenticator
+                        </Text>
+                        <Button
+                          title="ເລີ່ມຕັ້ງຄ່າ 2FA"
+                          onPress={handleStart2faSetup}
+                          loading={loading2faSetup}
+                        />
+                      </View>
+                    ) : (
+                      <View>
+                        <Text style={styles.helperText}>
+                          ສະແກນ QR ດ້ວຍແອັບ Authenticator ຫຼື ນຳໃຊ້ລະຫັດລັບດ້ານລຸ່ມ ແລ້ວປ້ອນລະຫັດ 6 ຕົວເລກເພື່ອຢືນຢັນ
+                        </Text>
+
+                        {Boolean(setupData.qrCodeBase64) && (
+                          <View style={styles.qrContainer}>
+                            <Image
+                              source={{
+                                uri: `data:image/png;base64,${setupData.qrCodeBase64}`,
+                              }}
+                              style={styles.qrImage}
+                              resizeMode="contain"
+                            />
+                          </View>
+                        )}
+
+                        {Boolean(setupData.secretKey) && (
+                          <View style={styles.secretBox}>
+                            <View style={styles.secretLabelRow}>
+                              <KeyRound size={14} color={colors.textSubtle} />
+                              <Text style={styles.secretLabel}>
+                                ລະຫັດລັບ (ກົດຄ້າງເພື່ອຄັດລອກ):
+                              </Text>
+                            </View>
+                            <Text selectable style={styles.secretKeyText}>
+                              {setupData.secretKey}
+                            </Text>
+                          </View>
+                        )}
+
+                        <Input
+                          label="ລະຫັດຢືນຢັນ TOTP 6 ຕົວເລກ"
+                          placeholder="000000"
+                          value={totpCode}
+                          onChangeText={(text) =>
+                            setTotpCode(text.replace(/[^0-9]/g, ''))
+                          }
+                          keyboardType="number-pad"
+                          maxLength={6}
+                          style={styles.totpInput}
+                        />
+
+                        <View style={styles.actionRow}>
+                          <Button
+                            title="ຍົກເລີກ"
+                            variant="outline"
+                            onPress={() => {
+                              setSetupData(null);
+                              setTotpCode('');
+                              setTwoFaError(null);
+                            }}
+                            style={styles.flexBtn}
+                          />
+                          <Button
+                            title="ຢືນຢັນ"
+                            onPress={handleConfirm2faSetup}
+                            loading={confirming2fa}
+                            style={styles.flexBtn}
+                          />
+                        </View>
+                      </View>
+                    )
+                  ) : (
+                    <View>
+                      <Text style={styles.helperText}>
+                        ຫາກຕ້ອງການປິດການໃຊ້ງານ 2FA ກະລຸນາຢືນຢັນດ້ວຍລະຫັດຜ່ານປັດຈຸບັນ
+                      </Text>
+                      <Input
+                        label="ລະຫັດຜ່ານປັດຈຸບັນ *"
+                        placeholder="ປ້ອນລະຫັດຜ່ານ"
+                        value={disablePassword}
+                        onChangeText={setDisablePassword}
+                        secureTextEntry={!showDisablePwd}
+                        rightAccessory={
+                          <TouchableOpacity
+                            onPress={() => setShowDisablePwd((v) => !v)}
+                          >
+                            {showDisablePwd ? (
+                              <EyeOff size={18} color={colors.textSubtle} />
+                            ) : (
+                              <Eye size={18} color={colors.textSubtle} />
+                            )}
+                          </TouchableOpacity>
+                        }
+                      />
+                      <Input
+                        label="ລະຫັດ TOTP 6 ຕົວເລກ (ທາງເລືອກ)"
+                        placeholder="000000"
+                        value={disableCode}
+                        onChangeText={(text) =>
+                          setDisableCode(text.replace(/[^0-9]/g, ''))
+                        }
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        style={styles.totpInput}
+                      />
+                      <Button
+                        title="ປິດການໃຊ້ງານ 2FA"
+                        variant="danger"
+                        onPress={handleDisable2fa}
+                        loading={disabling2fa}
+                      />
+                    </View>
+                  )}
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: colors.background,
   },
+  container: {
+    flex: 1,
+  },
   content: {
-    padding: spacing.base,
-    paddingBottom: spacing.xxl,
+    paddingHorizontal: spacing.base,
+    paddingTop: spacing.lg,
   },
-  headerCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
+  profileHero: {
     alignItems: 'center',
-    marginBottom: spacing.base,
+    marginBottom: spacing.xl,
   },
-  avatarSection: {
-    alignItems: 'center',
+  avatarTouch: {
+    position: 'relative',
     marginBottom: spacing.md,
   },
   avatarCircle: {
-    width: 88,
-    height: 88,
+    width: 96,
+    height: 96,
     borderRadius: radii.pill,
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: colors.border,
+    borderWidth: 3,
+    borderColor: colors.surface,
+    ...shadows.md,
   },
   avatarImage: {
-    width: 88,
-    height: 88,
+    width: 96,
+    height: 96,
     borderRadius: radii.pill,
   },
-  avatarButton: {
-    flexDirection: 'row',
+  cameraBadge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 30,
+    height: 30,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primary,
     alignItems: 'center',
-    gap: 6,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    backgroundColor: colors.primaryLight,
-  },
-  avatarButtonText: {
-    fontFamily: fontFamilies.laoSemiBold,
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.primary,
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.surface,
+    ...shadows.sm,
   },
   name: {
     ...textStyles.h2,
-    color: colors.text,
+    fontSize: 21,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  identityMeta: {
+    ...textStyles.caption,
+    color: colors.textSubtle,
+    marginTop: 2,
     textAlign: 'center',
   },
   rolePill: {
     backgroundColor: colors.primaryLight,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: 4,
     borderRadius: radii.pill,
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
   },
   rolePillText: {
-    fontFamily: fontFamilies.laoMedium,
+    fontFamily: fontFamilies.laoSemiBold,
     fontSize: 12,
     lineHeight: 18,
-    color: colors.primaryDark,
+    color: colors.primary,
   },
-  metaList: {
-    width: '100%',
-    marginTop: spacing.base,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    gap: spacing.sm,
+  heroError: {
+    marginTop: spacing.md,
+    marginBottom: 0,
   },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  metaText: {
-    ...textStyles.body,
-    fontSize: 14,
+  groupHeading: {
+    fontFamily: fontFamilies.laoBold,
+    fontSize: 15,
     lineHeight: 22,
-    color: colors.textSecondary,
-    flex: 1,
+    color: colors.textPrimary,
+    marginBottom: spacing.sm,
+    marginLeft: 2,
   },
-  card: {
+  groupCard: {
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.base,
-    marginBottom: spacing.base,
+    marginBottom: spacing.lg,
+    overflow: 'hidden',
+    ...shadows.sm,
   },
-  sectionTitle: {
-    ...textStyles.h3,
-    color: colors.text,
-    marginBottom: spacing.md,
-  },
-  sectionHeaderRow: {
+  rowItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  sectionHeaderRowNoMargin: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  sectionTitleNoMargin: {
-    ...textStyles.h3,
-    color: colors.text,
-  },
-  shortcutRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
-  },
-  shortcutLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: spacing.base,
     gap: spacing.md,
-    flex: 1,
-    marginRight: spacing.sm,
   },
-  shortcutIconWrap: {
-    width: 38,
-    height: 38,
+  rowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  rowIconWrap: {
+    width: 32,
+    height: 32,
     borderRadius: radii.md,
-    backgroundColor: colors.primaryLight,
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shortcutTextWrap: {
+  rowTextWrap: {
     flex: 1,
   },
-  shortcutTitle: {
-    ...textStyles.bodySemiBold,
-    color: colors.text,
+  rowTitle: {
+    fontFamily: fontFamilies.laoMedium,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.textPrimary,
   },
-  shortcutSub: {
+  rowSubtitle: {
     ...textStyles.caption,
+    fontSize: 12,
     color: colors.textSubtle,
   },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: spacing.md,
-  },
-  twoFaHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  statusBadge: {
-    paddingHorizontal: spacing.sm,
+  rowBadge: {
+    paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radii.pill,
   },
-  statusBadgeText: {
-    ...textStyles.badge,
+  rowBadgeText: {
+    fontFamily: fontFamilies.laoSemiBold,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  rowRightText: {
+    fontFamily: fontFamilies.laoMedium,
+    fontSize: 13,
+    color: colors.textSubtle,
+  },
+  logoutCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.dangerLight,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    paddingVertical: 14,
+  },
+  logoutText: {
+    fontFamily: fontFamilies.laoBold,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.danger,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: colors.backdrop,
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    padding: spacing.lg,
+    maxHeight: '88%',
+    ...shadows.lg,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.base,
+  },
+  modalTitle: {
+    ...textStyles.h3,
+    fontSize: 18,
+    color: colors.textPrimary,
+  },
+  modalCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.pill,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   helperText: {
     ...textStyles.caption,
@@ -909,7 +1083,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.latinSemiBold,
     fontSize: 14,
     lineHeight: 22,
-    color: colors.text,
+    color: colors.textPrimary,
     letterSpacing: 1,
   },
   totpInput: {
@@ -954,8 +1128,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
     color: colors.success,
-  },
-  logoutBtn: {
-    marginTop: spacing.xs,
   },
 });

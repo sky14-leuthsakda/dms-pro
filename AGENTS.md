@@ -47,7 +47,7 @@
 - Keep mobile package installation and validation scoped to `mobile/`. Run `npm ci` when needed and `npx tsc --noEmit` for the required TypeScript check. Developers run terminal commands themselves and report the actual results.
 - A successful Expo start or UI preview proves only that the client can run. It does not prove that Django API calls work. Check [docs/api/README.md](docs/api/README.md) and report missing endpoints instead of adding mock success or assuming an API contract.
 - Mobile-facing text is Lao-only for the initial release. Add an English language selector only as a separately approved localization task.
-- Use the approved DMS Pro brand and the shared semantic theme tokens. Do not create a competing logo, duplicate color source, or page-specific styling system.
+- Use the approved SkyDocs brand (formerly DMS Pro) and the shared semantic theme tokens. Do not create a competing logo, duplicate color source, or page-specific styling system.
 
 ## API Ownership and Cross-Client Features
 

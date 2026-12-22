@@ -6,20 +6,20 @@ import {
   FlatList,
   RefreshControl,
   ActivityIndicator,
-  ScrollView,
   TouchableOpacity,
   Platform,
 } from 'react-native';
-import { Download, FolderOpen } from 'lucide-react-native';
-import { Input } from '../../components/common/Input';
+import { ChevronDown, Download, FolderOpen, RotateCcw, Search } from 'lucide-react-native';
 import { Button } from '../../components/common/Button';
+import { FilterOptionModal } from '../../components/common/FilterOptionModal';
+import { Input } from '../../components/common/Input';
 import { templatesApi } from '../../services/api/templates.api';
 import { documentsApi } from '../../services/api/documents.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import { handleWebBlobAction } from '../../services/webFileHelper';
 import { showAlert } from '../../services/alertHelper';
 import type { DocumentCategory, DocumentTemplate } from '../../types/document';
-import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
+import { colors, fontFamilies, radii, shadows, spacing, textStyles } from '../../theme';
 
 export const TemplateListScreen = () => {
   const [templates, setTemplates] = useState<DocumentTemplate[]>([]);
@@ -31,6 +31,7 @@ export const TemplateListScreen = () => {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -109,14 +110,14 @@ export const TemplateListScreen = () => {
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadTemplates(1, false);
+    void loadTemplates(1, false);
   };
 
   const onEndReached = () => {
     if (!loadingMoreRef.current && !loadingMore && hasNextPage && !loading && !refreshing) {
       loadingMoreRef.current = true;
       setLoadingMore(true);
-      loadTemplates(page + 1, true);
+      void loadTemplates(page + 1, true);
     }
   };
 
@@ -143,47 +144,60 @@ export const TemplateListScreen = () => {
     }
   };
 
+  const activeCategoryLabel =
+    categories.find((c) => c.id === selectedCategoryId)?.name || 'ໝວດໝູ່';
+
   return (
     <View style={styles.container}>
-      <View style={styles.searchBar}>
+      <View style={styles.controlsHeader}>
         <Input
           placeholder="ຄົ້ນຫາແບບຟອມ..."
           value={search}
           onChangeText={setSearch}
           containerStyle={styles.searchInput}
+          leftIcon={<Search size={18} color={colors.textMuted} />}
         />
-      </View>
 
-      {categories.length > 0 && (
-        <View style={styles.chipsContainer}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipsScroll}
-          >
+        {categories.length > 0 && (
+          <View style={styles.selectorRow}>
             <TouchableOpacity
-              style={[styles.chip, selectedCategoryId === null && styles.chipActive]}
-              onPress={() => setSelectedCategoryId(null)}
+              style={[
+                styles.selectorBtn,
+                selectedCategoryId !== null && styles.selectorBtnActive,
+              ]}
+              onPress={() => setShowCategoryModal(true)}
+              activeOpacity={0.75}
             >
-              <Text style={[styles.chipText, selectedCategoryId === null && styles.chipTextActive]}>
-                ທັງໝົດ
+              <Text
+                style={[
+                  styles.selectorText,
+                  selectedCategoryId !== null && styles.selectorTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                {activeCategoryLabel}
               </Text>
+              <ChevronDown
+                size={15}
+                color={
+                  selectedCategoryId !== null ? colors.primary : colors.textSubtle
+                }
+              />
             </TouchableOpacity>
-            {categories.map((cat) => {
-              const isActive = selectedCategoryId === cat.id;
-              return (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[styles.chip, isActive && styles.chipActive]}
-                  onPress={() => setSelectedCategoryId(isActive ? null : cat.id)}
-                >
-                  <Text style={[styles.chipText, isActive && styles.chipTextActive]}>{cat.name}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
+
+            {selectedCategoryId !== null && (
+              <TouchableOpacity
+                style={styles.resetBtn}
+                onPress={() => setSelectedCategoryId(null)}
+                activeOpacity={0.75}
+              >
+                <RotateCcw size={13} color={colors.danger} />
+                <Text style={styles.resetText}>ລ້າງ</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+      </View>
 
       {loading ? (
         <View style={styles.center}>
@@ -196,7 +210,7 @@ export const TemplateListScreen = () => {
             title="ລອງໃໝ່"
             onPress={() => {
               setLoading(true);
-              loadTemplates(1, false);
+              void loadTemplates(1, false);
             }}
           />
         </View>
@@ -254,6 +268,18 @@ export const TemplateListScreen = () => {
           )}
         />
       )}
+
+      <FilterOptionModal
+        visible={showCategoryModal}
+        title="ເລືອກໝວດໝູ່ແບບຟອມ"
+        allLabel="ທຸກໝວດໝູ່"
+        options={categories.map((c) => ({ key: c.id, label: c.name }))}
+        selectedKey={selectedCategoryId}
+        onSelect={(key) =>
+          setSelectedCategoryId(typeof key === 'number' ? key : null)
+        }
+        onClose={() => setShowCategoryModal(false)}
+      />
     </View>
   );
 };
@@ -263,41 +289,65 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  searchBar: {
+  controlsHeader: {
+    backgroundColor: colors.surface,
     paddingHorizontal: spacing.base,
     paddingTop: spacing.md,
-  },
-  searchInput: {
-    marginBottom: spacing.sm,
-  },
-  chipsContainer: {
-    paddingVertical: spacing.xs,
-  },
-  chipsScroll: {
-    paddingHorizontal: spacing.base,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
     gap: spacing.sm,
   },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+  searchInput: {
+    marginBottom: 0,
+  },
+  selectorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  selectorBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipActive: {
-    backgroundColor: colors.primary,
+  selectorBtnActive: {
+    backgroundColor: colors.primaryLight,
     borderColor: colors.primary,
   },
-  chipText: {
+  selectorText: {
     fontFamily: fontFamilies.laoMedium,
     fontSize: 13,
-    lineHeight: 20,
-    color: colors.textSubtle,
+    lineHeight: 18,
+    color: colors.textSecondary,
+    maxWidth: 180,
   },
-  chipTextActive: {
+  selectorTextActive: {
     fontFamily: fontFamilies.laoSemiBold,
-    color: colors.onPrimary,
+    color: colors.primary,
+  },
+  resetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    backgroundColor: colors.dangerLight,
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  resetText: {
+    fontFamily: fontFamilies.laoSemiBold,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.danger,
   },
   list: {
     padding: spacing.base,
@@ -331,6 +381,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: spacing.md,
+    ...shadows.sm,
   },
   cardTop: {
     flexDirection: 'row',
