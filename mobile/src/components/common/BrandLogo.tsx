@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Rect, Path, Line, Circle } from 'react-native-svg';
-import { colors } from '../../theme/colors';
+import { colors, fontFamilies } from '../../theme';
 
 export interface BrandLogoProps {
   size?: number;
@@ -145,13 +145,14 @@ const styles = StyleSheet.create({
   },
   wordmark: {
     marginTop: 10,
+    fontFamily: fontFamilies.latinSemiBold,
     fontSize: 22,
-    fontWeight: '600',
+    lineHeight: 30,
     color: colors.text,
     letterSpacing: 0.8,
   },
   wordmarkBold: {
-    fontWeight: '800',
+    fontFamily: fontFamilies.latinBold,
     color: colors.primary,
   },
 });

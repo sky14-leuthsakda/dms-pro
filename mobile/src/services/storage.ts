@@ -1,32 +1,77 @@
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import type { AuthTokens } from '../types/auth';
 
-const TOKEN_KEY = 'dms_auth_token';
+const ACCESS_TOKEN_KEY = 'dms_auth_token';
+const REFRESH_TOKEN_KEY = 'dms_refresh_token';
 const USER_KEY = 'dms_auth_user';
 
+// ExpoSecureStore is native-only; keep web tokens in memory rather than insecure persistent web storage.
+const webMemoryStore = new Map<string, string>();
+
+const setItem = async (key: string, value: string): Promise<void> => {
+  if (Platform.OS === 'web') {
+    webMemoryStore.set(key, value);
+    return;
+  }
+  await SecureStore.setItemAsync(key, value);
+};
+
+const getItem = async (key: string): Promise<string | null> => {
+  if (Platform.OS === 'web') {
+    return webMemoryStore.get(key) ?? null;
+  }
+  return await SecureStore.getItemAsync(key);
+};
+
+const deleteItem = async (key: string): Promise<void> => {
+  if (Platform.OS === 'web') {
+    webMemoryStore.delete(key);
+    return;
+  }
+  await SecureStore.deleteItemAsync(key);
+};
+
 export const storage = {
+  async saveTokens(tokens: AuthTokens): Promise<void> {
+    await setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
+    await setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
+  },
+
   async saveToken(token: string): Promise<void> {
-    await SecureStore.setItemAsync(TOKEN_KEY, token);
+    await setItem(ACCESS_TOKEN_KEY, token);
   },
 
   async getToken(): Promise<string | null> {
-    return await SecureStore.getItemAsync(TOKEN_KEY);
+    return await getItem(ACCESS_TOKEN_KEY);
+  },
+
+  async getRefreshToken(): Promise<string | null> {
+    return await getItem(REFRESH_TOKEN_KEY);
   },
 
   async removeToken(): Promise<void> {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await deleteItem(ACCESS_TOKEN_KEY);
+    await deleteItem(REFRESH_TOKEN_KEY);
   },
 
   async saveUser(user: object): Promise<void> {
-    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+    await setItem(USER_KEY, JSON.stringify(user));
   },
 
   async getUser<T>(): Promise<T | null> {
-    const raw = await SecureStore.getItemAsync(USER_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const raw = await getItem(USER_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return null;
+    }
   },
 
   async clearAll(): Promise<void> {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
-    await SecureStore.deleteItemAsync(USER_KEY);
+    await deleteItem(ACCESS_TOKEN_KEY);
+    await deleteItem(REFRESH_TOKEN_KEY);
+    await deleteItem(USER_KEY);
   },
 };
