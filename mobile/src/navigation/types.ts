@@ -6,8 +6,16 @@ export type AuthStackParamList = {
   ForgotPassword: undefined;
 };
 
-export type HomeStackParamList = {
-  Dashboard: undefined;
+export type AppTabParamList = {
+  HomeTab: undefined;
+  DocumentsTab: undefined;
+  UploadTab: undefined;
+  SignaturesTab: undefined;
+  ProfileTab: undefined;
+};
+
+export type RootStackParamList = {
+  MainTabs: undefined;
   TemplateList: undefined;
   NotificationList: undefined;
   DocumentDetail: { id: number };
@@ -17,34 +25,6 @@ export type HomeStackParamList = {
     requesterName?: string;
     message?: string;
   };
-};
-
-export type DocumentStackParamList = {
-  DocumentList: undefined;
-  DocumentDetail: { id: number };
-};
-
-export type SignatureStackParamList = {
-  SignatureList: undefined;
-  SignPad: {
-    requestId: number;
-    documentTitle: string;
-    requesterName?: string;
-    message?: string;
-  };
-};
-
-export type AppTabParamList = {
-  HomeTab: undefined;
-  DocumentsTab: undefined;
-  UploadTab: undefined;
-  SignaturesTab: undefined;
-  ProfileTab: undefined;
-};
-
-export type AppDrawerParamList = {
-  MainTabs: undefined;
-  Profile: undefined;
   PersonalSignatures: undefined;
   OrganizationStamps: undefined;
   Trash: undefined;

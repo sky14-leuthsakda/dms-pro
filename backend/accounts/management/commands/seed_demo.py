@@ -80,9 +80,9 @@ class Command(BaseCommand):
         # 1. Departments
         departments = {}
         dept_specs = [
-            ('IT', 'Information Technology', 'Technology, Infrastructure & Engineering'),
-            ('FIN', 'Finance & Accounting', 'Budgets, Invoices & Financial Approvals'),
-            ('HR', 'Human Resources', 'People Operations, Policies & Leave Requests'),
+            ('IT', 'ພະແນກໄອທີ', 'ເຕັກໂນໂລຊີ, ໂຄງລ່າງພື້ນຖານ ແລະ ພັດທະນາລະບົບ'),
+            ('FIN', 'ພະແນກການເງິນ', 'ງົບປະມານ, ໃບບິນ ແລະ ການອະນຸມັດການເງິນ'),
+            ('HR', 'ພະແນກບຸກຄະລາກອນ', 'ບໍລິຫານບຸກຄະລາກອນ, ນະໂຍບາຍ ແລະ ການຂໍລາພັກ'),
         ]
         for code, name, description in dept_specs:
             dept, _ = Department.objects.get_or_create(
@@ -91,16 +91,16 @@ class Command(BaseCommand):
             )
             departments[code] = dept
 
-        # 2. Demo Users covering all DMS Pro roles
+        # 2. Demo Users covering all SkyDocs roles
         users = {}
         user_specs = [
-            ('demo_admin', 'admin@dms-pro.local', 'System', 'Admin', 'admin', 'IT'),
-            ('demo_ceo', 'ceo@dms-pro.local', 'Somsack', 'Director', 'ceo', None),
-            ('demo_manager_it', 'manager.it@dms-pro.local', 'Khamla', 'IT Manager', 'manager', 'IT'),
-            ('demo_manager_fin', 'manager.fin@dms-pro.local', 'Vanh', 'Finance Manager', 'manager', 'FIN'),
-            ('demo_editor_hr', 'editor.hr@dms-pro.local', 'Noy', 'HR Editor', 'editor', 'HR'),
-            ('demo_emp_it', 'emp.it@dms-pro.local', 'Anousone', 'IT Staff', 'user', 'IT'),
-            ('demo_emp_fin', 'emp.fin@dms-pro.local', 'Keo', 'Finance Staff', 'user', 'FIN'),
+            ('demo_admin', 'admin@dms-pro.local', 'ຜູ້ດູແລ', 'ລະບົບ', 'admin', 'IT'),
+            ('demo_ceo', 'ceo@dms-pro.local', 'ສົມສັກ', 'ຜູ້ອຳນວຍການ', 'ceo', None),
+            ('demo_manager_it', 'manager.it@dms-pro.local', 'ຄຳຫຼ້າ', 'ຫົວໜ້າພະແນກໄອທີ', 'manager', 'IT'),
+            ('demo_manager_fin', 'manager.fin@dms-pro.local', 'ວັນ', 'ຫົວໜ້າພະແນກການເງິນ', 'manager', 'FIN'),
+            ('demo_editor_hr', 'editor.hr@dms-pro.local', 'ນ້ອຍ', 'ພະນັກງານບຸກຄະລາກອນ', 'editor', 'HR'),
+            ('demo_emp_it', 'emp.it@dms-pro.local', 'ອະນຸສອນ', 'ພະນັກງານໄອທີ', 'user', 'IT'),
+            ('demo_emp_fin', 'emp.fin@dms-pro.local', 'ແກ້ວ', 'ພະນັກງານການເງິນ', 'user', 'FIN'),
         ]
         for username, email, first_name, last_name, role, dept_code in user_specs:
             dept = departments.get(dept_code)
@@ -133,10 +133,10 @@ class Command(BaseCommand):
         # 3. Categories & Tags
         categories = {}
         category_specs = [
-            ('ສັນຍາ (Contracts)', 'ສັນຍາ ແລະ ຂໍ້ຕົກລົງ', 'bi-file-earmark-check', '#2563EB'),
-            ('ບົດບັນທຶກ (Minutes)', 'ບົດບັນທຶກກອງປະຊຸມ', 'bi-journal-text', '#0EA5E9'),
-            ('ແຈ້ງການ (Notices)', 'ແຈ້ງການພາຍໃນອົງກອນ', 'bi-megaphone', '#F59E0B'),
-            ('ການເງິນ (Finance)', 'ໃບສະເໜີງົບປະມານ ແລະ ການເງິນ', 'bi-cash-stack', '#10B981'),
+            ('ສັນຍາ', 'ສັນຍາ ແລະ ຂໍ້ຕົກລົງ', 'bi-file-earmark-check', '#2563EB'),
+            ('ບົດບັນທຶກ', 'ບົດບັນທຶກກອງປະຊຸມ', 'bi-journal-text', '#0EA5E9'),
+            ('ແຈ້ງການ', 'ແຈ້ງການພາຍໃນອົງກອນ', 'bi-megaphone', '#F59E0B'),
+            ('ການເງິນ', 'ໃບສະເໜີງົບປະມານ ແລະ ການເງິນ', 'bi-cash-stack', '#10B981'),
         ]
         for name, desc, icon, color in category_specs:
             cat, _ = Category.objects.get_or_create(
@@ -153,26 +153,26 @@ class Command(BaseCommand):
         # 4. Organization & Department Document Templates
         template_specs = [
             (
-                'ແບບຟອມຂໍລາພັກ (Leave Request Form)',
+                'ແບບຟອມຂໍລາພັກ',
                 'ແບບຟອມມາດຕະຖານສຳລັບພະນັກງານທຸກພະແນກ',
                 'leave_request_template.pdf',
-                categories['ແຈ້ງການ (Notices)'],
+                categories['ແຈ້ງການ'],
                 None,
                 users.get('demo_admin'),
             ),
             (
-                'ແບບຟອມຂໍສິດລະບົບ IT (IT Access Request)',
-                'ແບບຟອມສຳລັບພະແນກ IT',
+                'ແບບຟອມຂໍສິດລະບົບ IT',
+                'ແບບຟອມສຳລັບພະແນກໄອທີ',
                 'it_access_template.pdf',
-                categories['ບົດບັນທຶກ (Minutes)'],
+                categories['ບົດບັນທຶກ'],
                 departments['IT'],
                 users.get('demo_manager_it'),
             ),
             (
-                'ແບບຟອມເບີກຈ່າຍງົບປະມານ (Expense Claim)',
+                'ແບບຟອມເບີກຈ່າຍງົບປະມານ',
                 'ແບບຟອມສະເໜີອະນຸມັດງົບປະມານພະແນກການເງິນ',
                 'finance_expense_template.pdf',
-                categories['ການເງິນ (Finance)'],
+                categories['ການເງິນ'],
                 departments['FIN'],
                 users.get('demo_manager_fin'),
             ),
@@ -180,7 +180,7 @@ class Command(BaseCommand):
         for title, desc, filename, cat, dept, creator in template_specs:
             if not DocumentTemplate.objects.filter(title=title).exists():
                 pdf_title = filename.replace('_', ' ').rsplit('.', 1)[0].title()
-                pdf_bytes = _build_pdf_bytes(pdf_title, ['DMS Pro Official Template', f'File: {filename}'])
+                pdf_bytes = _build_pdf_bytes(pdf_title, ['SkyDocs Official Template', f'File: {filename}'])
                 DocumentTemplate.objects.create(
                     title=title,
                     description=desc,
@@ -199,7 +199,7 @@ class Command(BaseCommand):
                 'ນະໂຍບາຍຄວາມປອດໄພຂໍ້ມູນອົງກອນ 2026',
                 'ເອກະສານນະໂຍບາຍທົ່ວອົງກອນສຳລັບພະນັກງານທຸກຄົນ',
                 'org_security_policy_2026.pdf',
-                categories['ແຈ້ງການ (Notices)'],
+                categories['ແຈ້ງການ'],
                 None,
                 'approved',
                 'public',
@@ -207,10 +207,10 @@ class Command(BaseCommand):
                 ['2026', 'ອະນຸມັດແລ້ວ'],
             ),
             (
-                'ແຜນງານພັດທະນາລະບົບ DMS Pro Q1-2026',
+                'ແຜນງານພັດທະນາລະບົບ SkyDocs Q1-2026',
                 'ເອກະສານຂໍອະນຸມັດແຜນງານປະຈຳໄຕມາດ 1',
                 'it_roadmap_q1_2026.pdf',
-                categories['ບົດບັນທຶກ (Minutes)'],
+                categories['ບົດບັນທຶກ'],
                 departments['IT'],
                 'review',
                 'internal',
@@ -219,9 +219,9 @@ class Command(BaseCommand):
             ),
             (
                 'ສັນຍາຈັດຊື້ອຸປະກອນ Server IT-2026-01',
-                'ສັນຍາລັບພາຍໃນພະແນກ IT ລໍຖ້າການເຊັນອະນຸມັດ',
+                'ສັນຍາລັບພາຍໃນພະແນກໄອທີ ລໍຖ້າການເຊັນອະນຸມັດ',
                 'it_server_contract_2026.pdf',
-                categories['ສັນຍາ (Contracts)'],
+                categories['ສັນຍາ'],
                 departments['IT'],
                 'review',
                 'confidential',
@@ -232,7 +232,7 @@ class Command(BaseCommand):
                 'ບົດສະຫຼຸບງົບປະມານປະຈຳເດືອນ FIN-2026',
                 'ລາຍງານການເງິນພາຍໃນພະແນກການເງິນ',
                 'fin_budget_summary_2026.pdf',
-                categories['ການເງິນ (Finance)'],
+                categories['ການເງິນ'],
                 departments['FIN'],
                 'approved',
                 'internal',
@@ -252,7 +252,7 @@ class Command(BaseCommand):
             pdf_bytes = _build_pdf_bytes(
                 pdf_title,
                 [
-                    'DMS Pro Demo Document',
+                    'SkyDocs Demo Document',
                     f'Department: {dept.code if dept else "Organization"}',
                     f'Confidentiality: {conf}',
                 ],
@@ -283,30 +283,30 @@ class Command(BaseCommand):
         it_mgr = users.get('demo_manager_it')
         it_emp = users.get('demo_emp_it')
 
-        if ceo_user and not PersonalSignature.objects.filter(user=ceo_user, name='CEO Primary Signature').exists():
+        if ceo_user and not PersonalSignature.objects.filter(user=ceo_user, name='ລາຍເຊັນຫຼັກຜູ້ອຳນວຍການ').exists():
             sig_png = _build_png_bytes('Somsack (CEO)', (37, 99, 235))
             PersonalSignature.objects.create(
                 user=ceo_user,
-                name='CEO Primary Signature',
-                title='Chief Executive Officer',
+                name='ລາຍເຊັນຫຼັກຜູ້ອຳນວຍການ',
+                title='ຜູ້ອຳນວຍການ',
                 image=ContentFile(sig_png, name='ceo_sig.png'),
                 is_default=True,
             )
 
-        if it_mgr and not PersonalSignature.objects.filter(user=it_mgr, name='IT Manager Signature').exists():
+        if it_mgr and not PersonalSignature.objects.filter(user=it_mgr, name='ລາຍເຊັນຫົວໜ້າພະແນກໄອທີ').exists():
             sig_png = _build_png_bytes('Khamla (IT Mgr)', (15, 23, 42))
             PersonalSignature.objects.create(
                 user=it_mgr,
-                name='IT Manager Signature',
-                title='IT Department Manager',
+                name='ລາຍເຊັນຫົວໜ້າພະແນກໄອທີ',
+                title='ຫົວໜ້າພະແນກໄອທີ',
                 image=ContentFile(sig_png, name='it_mgr_sig.png'),
                 is_default=True,
             )
 
-        if ceo_user and not OrganizationStamp.objects.filter(stamp_type='company', name='ຕາປະທັບບໍລິສັດ DMS Pro').exists():
-            stamp_png = _build_png_bytes('DMS PRO OFFICIAL', (220, 38, 38), size=(260, 260))
+        if ceo_user and not OrganizationStamp.objects.filter(stamp_type='company', name='ຕາປະທັບບໍລິສັດ SkyDocs').exists():
+            stamp_png = _build_png_bytes('SKYDOCS OFFICIAL', (220, 38, 38), size=(260, 260))
             OrganizationStamp.objects.create(
-                name='ຕາປະທັບບໍລິສັດ DMS Pro',
+                name='ຕາປະທັບບໍລິສັດ SkyDocs',
                 stamp_type='company',
                 department=None,
                 image=ContentFile(stamp_png, name='company_stamp.png'),
@@ -317,7 +317,7 @@ class Command(BaseCommand):
         if ceo_user and not OrganizationStamp.objects.filter(stamp_type='department', department=departments['IT']).exists():
             dept_stamp_png = _build_png_bytes('IT DEPT APPROVED', (37, 99, 235), size=(260, 260))
             OrganizationStamp.objects.create(
-                name='ຕາປະທັບພະແນກ IT',
+                name='ຕາປະທັບພະແນກໄອທີ',
                 stamp_type='department',
                 department=departments['IT'],
                 image=ContentFile(dept_stamp_png, name='it_dept_stamp.png'),
@@ -326,7 +326,7 @@ class Command(BaseCommand):
             )
 
         # 7. Pending Signature Requests & Notifications
-        roadmap_doc = documents.get('ແຜນງານພັດທະນາລະບົບ DMS Pro Q1-2026')
+        roadmap_doc = documents.get('ແຜນງານພັດທະນາລະບົບ SkyDocs Q1-2026')
         if it_emp and ceo_user and roadmap_doc:
             if not SignatureRequest.objects.filter(document=roadmap_doc, requester=it_emp, assigned_to=ceo_user).exists():
                 SignatureRequest.objects.create(

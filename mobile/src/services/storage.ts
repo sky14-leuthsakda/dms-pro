@@ -5,6 +5,13 @@ import type { AuthTokens } from '../types/auth';
 const ACCESS_TOKEN_KEY = 'dms_auth_token';
 const REFRESH_TOKEN_KEY = 'dms_refresh_token';
 const USER_KEY = 'dms_auth_user';
+const REMEMBERED_ACCOUNT_KEY = 'dms_remembered_account';
+
+export interface RememberedAccount {
+  identifier: string;
+  fullName?: string;
+  department?: string | null;
+}
 
 // ExpoSecureStore is native-only; keep web tokens in memory rather than insecure persistent web storage.
 const webMemoryStore = new Map<string, string>();
@@ -67,6 +74,25 @@ export const storage = {
     } catch {
       return null;
     }
+  },
+
+  async saveRememberedAccount(account: RememberedAccount): Promise<void> {
+    await setItem(REMEMBERED_ACCOUNT_KEY, JSON.stringify(account));
+  },
+
+  async getRememberedAccount(): Promise<RememberedAccount | null> {
+    const raw = await getItem(REMEMBERED_ACCOUNT_KEY);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as RememberedAccount;
+      return parsed?.identifier ? parsed : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async clearRememberedAccount(): Promise<void> {
+    await deleteItem(REMEMBERED_ACCOUNT_KEY);
   },
 
   async clearAll(): Promise<void> {

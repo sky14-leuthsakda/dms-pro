@@ -24,10 +24,10 @@ import type {
   PersonalSignature,
   SavedSignature,
 } from '../../types/document';
-import type { SignatureStackParamList } from '../../navigation/types';
+import type { RootStackParamList } from '../../navigation/types';
 import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
-type SignPadRouteProp = RouteProp<SignatureStackParamList, 'SignPad'>;
+type SignPadRouteProp = RouteProp<RootStackParamList, 'SignPad'>;
 
 const MAX_SIGNATURE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB limit per V1_CONTRACT.md
 const ALLOWED_IMAGE_MIME = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
@@ -335,7 +335,7 @@ export const SignPadScreen = () => {
 
       {isPrivilegedRole && stamps.length > 0 && (
         <View style={styles.stampSection}>
-          <Text style={styles.sectionTitle}>ຕາຈຳ (ທາງເລືອກສຳລັບ CEO / Admin)</Text>
+          <Text style={styles.sectionTitle}>ຕາຈຳອົງກອນ (ທາງເລືອກ)</Text>
           {stamps.map((stamp) => {
             const isSelected = selectedStampId === stamp.id;
             return (

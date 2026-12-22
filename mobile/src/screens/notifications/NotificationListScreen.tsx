@@ -16,10 +16,10 @@ import { notificationsApi } from '../../services/api/notifications.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import { showAlert } from '../../services/alertHelper';
 import type { NotificationItem } from '../../types/document';
-import type { HomeStackParamList } from '../../navigation/types';
+import type { RootStackParamList } from '../../navigation/types';
 import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
-type NotificationNavProp = NativeStackNavigationProp<HomeStackParamList, 'NotificationList'>;
+type NotificationNavProp = NativeStackNavigationProp<RootStackParamList, 'NotificationList'>;
 
 const SYNC_INTERVAL_MS = 30000;
 

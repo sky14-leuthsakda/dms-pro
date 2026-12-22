@@ -35,10 +35,10 @@ import type {
   DocumentStatus,
   SignerOption,
 } from '../../types/document';
-import type { DocumentStackParamList } from '../../navigation/types';
+import type { RootStackParamList } from '../../navigation/types';
 import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
 
-type DocumentDetailRouteProp = RouteProp<DocumentStackParamList, 'DocumentDetail'>;
+type DocumentDetailRouteProp = RouteProp<RootStackParamList, 'DocumentDetail'>;
 
 const STATUS_OPTIONS: { value: DocumentStatus; label: string }[] = [
   { value: 'draft', label: 'ສະບັບຮ່າງ' },
