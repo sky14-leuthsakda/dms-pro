@@ -593,7 +593,7 @@ export const OrganizationStampsScreen = () => {
               <Stamp size={40} color={colors.textMuted} />
               <Text style={styles.emptyTitle}>ບໍ່ພົບຂໍ້ມູນຕາຈຳ</Text>
               <Text style={styles.emptyDesc}>
-                ກົດປຸ່ມ "ເພີ່ມຕາຈຳ" ເພື່ອສ້າງຕາຈຳອົງກອນ ຫຼື ພະແນກ
+                ກົດປຸ່ມ &ldquo;ເພີ່ມຕາຈຳ&rdquo; ເພື່ອສ້າງຕາຈຳອົງກອນ ຫຼື ພະແນກ
               </Text>
             </View>
           }

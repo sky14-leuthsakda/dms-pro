@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import { isAxiosError } from 'axios';
 import type { LoginResponse, User } from '../types/auth';
 import { storage } from '../services/storage';
 import { authApi } from '../services/api/auth.api';
@@ -41,7 +41,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch (err) {
         if (
-          axios.isAxiosError(err) &&
+          isAxiosError(err) &&
           (err.response?.status === 401 || err.response?.status === 403)
         ) {
           await storage.clearAll();

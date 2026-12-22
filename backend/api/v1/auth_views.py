@@ -6,6 +6,7 @@ from django.core import signing
 from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import FileResponse
+from drf_spectacular.utils import OpenApiTypes, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -81,6 +82,7 @@ class LoginAPIView(APIView):
     authentication_classes = []
     throttle_scope = 'auth'
 
+    @extend_schema(tags=['Auth'], summary='Login with username or email', request=LoginSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -145,6 +147,7 @@ class Verify2FAAPIView(APIView):
     authentication_classes = []
     throttle_scope = 'auth'
 
+    @extend_schema(tags=['Auth'], summary='Verify TOTP 2FA code', request=Verify2FASerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = Verify2FASerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -221,6 +224,7 @@ class RefreshTokenAPIView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
+    @extend_schema(tags=['Auth'], summary='Rotate refresh token', request=RefreshTokenSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = RefreshTokenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -247,6 +251,7 @@ class LogoutAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Auth'], summary='Logout and blacklist refresh token', request=LogoutSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = LogoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -267,9 +272,11 @@ class MeAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Auth'], summary='Get current user profile', responses={200: UserProfileSerializer})
     def get(self, request):
         return Response(UserProfileSerializer(request.user, context={'request': request}).data, status=status.HTTP_200_OK)
 
+    @extend_schema(tags=['Auth'], summary='Update current user profile', request=UpdateProfileSerializer, responses={200: UserProfileSerializer})
     def patch(self, request):
         serializer = UpdateProfileSerializer(
             data=request.data,
@@ -304,6 +311,7 @@ class MeAvatarAPIView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
 
+    @extend_schema(tags=['Auth'], summary='Stream profile avatar image', responses={(200, 'image/png'): OpenApiTypes.BINARY})
     def get(self, request):
         user_profile = UserProfile.objects.filter(user=request.user).first()
         if not user_profile or not user_profile.avatar or not user_profile.avatar.storage.exists(user_profile.avatar.name):
@@ -316,6 +324,7 @@ class MeAvatarAPIView(APIView):
         response['Cache-Control'] = 'private, no-store'
         return response
 
+    @extend_schema(tags=['Auth'], summary='Upload profile avatar image', request=AvatarUploadSerializer, responses={200: UserProfileSerializer})
     def post(self, request):
         serializer = AvatarUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -338,6 +347,7 @@ class ChangePasswordAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Auth'], summary='Change password', request=ChangePasswordSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={'user': request.user})
         serializer.is_valid(raise_exception=True)
@@ -365,6 +375,7 @@ class PasswordResetRequestAPIView(APIView):
     authentication_classes = []
     throttle_scope = 'password_reset'
 
+    @extend_schema(tags=['Auth'], summary='Request password reset email', request=PasswordResetRequestSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = PasswordResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -386,6 +397,7 @@ class PasswordResetConfirmAPIView(APIView):
     authentication_classes = []
     throttle_scope = 'password_reset'
 
+    @extend_schema(tags=['Auth'], summary='Confirm password reset token', request=PasswordResetConfirmSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -412,6 +424,7 @@ class Setup2FAAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Auth'], summary='Get TOTP 2FA setup QR and secret', responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         two_factor = auth_service.setup_user_two_factor(request.user)
         if two_factor.is_enabled:
@@ -436,6 +449,7 @@ class Setup2FAAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
+    @extend_schema(tags=['Auth'], summary='Confirm and enable TOTP 2FA', request=Setup2FAConfirmSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = Setup2FAConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -457,6 +471,7 @@ class Disable2FAAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Auth'], summary='Disable TOTP 2FA', request=Disable2FASerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = Disable2FASerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

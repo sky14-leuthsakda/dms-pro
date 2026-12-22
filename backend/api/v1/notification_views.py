@@ -3,6 +3,7 @@ import time
 
 from django.http import StreamingHttpResponse
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.renderers import BaseRenderer, JSONRenderer
@@ -39,6 +40,12 @@ class NotificationListAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        tags=['Notifications'],
+        summary='List user notifications',
+        parameters=[OpenApiParameter('unread', OpenApiTypes.STR, description='Pass "1" to filter unread notifications')],
+        responses={200: NotificationSerializer(many=True)},
+    )
     def get(self, request):
         unread_only = request.query_params.get('unread', '0') == '1'
         notifications = selectors.get_user_notifications(request.user, unread_only=unread_only)
@@ -55,6 +62,7 @@ class NotificationMarkReadAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Notifications'], summary='Mark notification as read', request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, pk):
         notification = selectors.get_user_notifications(request.user).filter(pk=pk).first()
         if not notification:
@@ -82,6 +90,7 @@ class NotificationMarkAllReadAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(tags=['Notifications'], summary='Mark all notifications as read', request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         updated = selectors.get_user_notifications(request.user, unread_only=True).update(
             is_read=True,
@@ -96,6 +105,12 @@ class NotificationSSEStreamView(APIView):
     permission_classes = [IsAuthenticated]
     renderer_classes = [ServerSentEventRenderer, JSONRenderer]
 
+    @extend_schema(
+        tags=['Notifications'],
+        summary='Subscribe to SSE notification stream',
+        parameters=[OpenApiParameter('lastEventId', OpenApiTypes.STR, description='Replay events after ID')],
+        responses={(200, 'text/event-stream'): OpenApiTypes.STR},
+    )
     def get(self, request):
         raw_last_id = request.headers.get('Last-Event-ID') or request.query_params.get('lastEventId') or '0'
         try:

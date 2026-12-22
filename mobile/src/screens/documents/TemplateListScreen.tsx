@@ -95,8 +95,16 @@ export const TemplateListScreen = () => {
   );
 
   useEffect(() => {
-    setLoading(true);
-    loadTemplates(1, false);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        setLoading(true);
+        void loadTemplates(1, false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadTemplates]);
 
   const onRefresh = () => {

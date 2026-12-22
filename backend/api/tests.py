@@ -1388,3 +1388,29 @@ class ApiV1PersonalSignaturesAndStampsTests(APITestCase):
         self.assertIn('OFFICIAL STAMP', cert_text)
         self.assertIn('Finance Official Seal', cert_text)
         self.assertTrue(OrganizationStamp.objects.filter(pk=company_stamp_id).exists())
+
+
+class ApiV1SchemaAndDocsTests(APITestCase):
+    """Verify OpenAPI schema, Swagger UI, and Redoc availability rules."""
+
+    def test_schema_and_docs_disabled_when_debug_is_false(self):
+        with override_settings(DEBUG=False):
+            self.assertEqual(self.client.get(reverse('api_v1_schema')).status_code, status.HTTP_404_NOT_FOUND)
+            self.assertEqual(self.client.get(reverse('api_v1_docs')).status_code, status.HTTP_404_NOT_FOUND)
+            self.assertEqual(self.client.get(reverse('api_v1_redoc')).status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_schema_and_docs_render_when_debug_is_true(self):
+        with override_settings(DEBUG=True):
+            schema_resp = self.client.get(reverse('api_v1_schema'), HTTP_ACCEPT='application/json')
+            self.assertEqual(schema_resp.status_code, status.HTTP_200_OK)
+            schema_data = schema_resp.json()
+            self.assertIn('paths', schema_data)
+            self.assertIn('/api/v1/auth/login/', schema_data['paths'])
+            self.assertIn('/api/v1/documents/', schema_data['paths'])
+
+            docs_resp = self.client.get(reverse('api_v1_docs'))
+            self.assertEqual(docs_resp.status_code, status.HTTP_200_OK)
+            self.assertIn('swagger-ui', docs_resp.content.decode('utf-8').lower())
+
+            redoc_resp = self.client.get(reverse('api_v1_redoc'))
+            self.assertEqual(redoc_resp.status_code, status.HTTP_200_OK)

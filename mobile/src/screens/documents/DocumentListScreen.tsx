@@ -130,7 +130,7 @@ export const DocumentListScreen = () => {
   );
 
   useEffect(() => {
-    loadFilters();
+    void Promise.resolve().then(() => loadFilters());
   }, [loadFilters]);
 
   useFocusEffect(

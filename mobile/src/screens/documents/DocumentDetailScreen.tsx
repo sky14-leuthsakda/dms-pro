@@ -113,7 +113,15 @@ export const DocumentDetailScreen = () => {
   }, [documentId]);
 
   useEffect(() => {
-    loadDetail();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        void loadDetail();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadDetail]);
 
   const handleToggleFavorite = async () => {

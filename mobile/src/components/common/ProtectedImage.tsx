@@ -41,26 +41,17 @@ export const ProtectedImage: React.FC<ProtectedImageProps> = ({
   fallback = null,
   refreshKey,
 }) => {
-  const [dataUrl, setDataUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+  const trimmedUri = uri?.trim() || '';
+  const isDirectDataUrl = trimmedUri.startsWith('data:');
+  const requestKey = `${trimmedUri}::${refreshKey ?? ''}`;
+  const [result, setResult] = useState<{ key: string; dataUrl: string | null } | null>(null);
 
   useEffect(() => {
-    const trimmedUri = uri?.trim();
-    if (!trimmedUri) {
-      setDataUrl(null);
-      setLoading(false);
-      return;
-    }
-
-    if (trimmedUri.startsWith('data:')) {
-      setDataUrl(trimmedUri);
-      setLoading(false);
+    if (!trimmedUri || isDirectDataUrl) {
       return;
     }
 
     let cancelled = false;
-    setLoading(true);
-    setDataUrl(null);
 
     const loadProtectedImage = async () => {
       try {
@@ -71,31 +62,27 @@ export const ProtectedImage: React.FC<ProtectedImageProps> = ({
         if (cancelled) return;
 
         if (!blob || blob.size <= 0) {
-          setDataUrl(null);
-          setLoading(false);
+          setResult({ key: requestKey, dataUrl: null });
           return;
         }
 
         const reader = new FileReader();
         reader.onloadend = () => {
           if (cancelled) return;
-          const result =
+          const nextUrl =
             typeof reader.result === 'string' && reader.result.length > 0
               ? reader.result
               : null;
-          setDataUrl(result);
-          setLoading(false);
+          setResult({ key: requestKey, dataUrl: nextUrl });
         };
         reader.onerror = () => {
           if (cancelled) return;
-          setDataUrl(null);
-          setLoading(false);
+          setResult({ key: requestKey, dataUrl: null });
         };
         reader.readAsDataURL(blob);
       } catch {
         if (!cancelled) {
-          setDataUrl(null);
-          setLoading(false);
+          setResult({ key: requestKey, dataUrl: null });
         }
       }
     };
@@ -105,7 +92,14 @@ export const ProtectedImage: React.FC<ProtectedImageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [uri, refreshKey]);
+  }, [trimmedUri, isDirectDataUrl, requestKey]);
+
+  const loading = Boolean(trimmedUri && !isDirectDataUrl && result?.key !== requestKey);
+  const dataUrl = isDirectDataUrl
+    ? trimmedUri
+    : trimmedUri && result?.key === requestKey
+      ? result.dataUrl
+      : null;
 
   if (loading) {
     return (
@@ -131,7 +125,7 @@ export const ProtectedImage: React.FC<ProtectedImageProps> = ({
       source={{ uri: dataUrl }}
       style={style}
       resizeMode={resizeMode}
-      onError={() => setDataUrl(null)}
+      onError={() => setResult({ key: requestKey, dataUrl: null })}
     />
   );
 

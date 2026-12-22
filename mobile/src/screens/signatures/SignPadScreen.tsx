@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
-import axios from 'axios';
+import { isAxiosError } from 'axios';
 import * as DocumentPicker from 'expo-document-picker';
 import { Check, Upload } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
@@ -115,7 +115,7 @@ export const SignPadScreen = () => {
       } else {
         setSavedSignature(null);
         const isNotFound =
-          axios.isAxiosError(savedSettled.reason) &&
+          isAxiosError(savedSettled.reason) &&
           savedSettled.reason.response?.status === 404;
         if (!isNotFound) {
           loadErrors.push(
@@ -133,7 +133,7 @@ export const SignPadScreen = () => {
         } else if (stampsSettled.status === 'rejected') {
           setStamps([]);
           const isForbidden =
-            axios.isAxiosError(stampsSettled.reason) &&
+            isAxiosError(stampsSettled.reason) &&
             stampsSettled.reason.response?.status === 403;
           if (!isForbidden) {
             loadErrors.push(

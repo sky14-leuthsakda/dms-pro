@@ -1,3 +1,5 @@
+from typing import Optional
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.urls import NoReverseMatch, reverse
 from rest_framework import serializers
@@ -66,7 +68,7 @@ class PersonalSignatureSerializer(serializers.ModelSerializer):
                 )
         return attrs
 
-    def get_imageUrl(self, obj):
+    def get_imageUrl(self, obj) -> Optional[str]:
         if not obj.image:
             return None
         try:
@@ -143,10 +145,10 @@ class OrganizationStampSerializer(serializers.ModelSerializer):
             )
         return attrs
 
-    def get_departmentName(self, obj):
+    def get_departmentName(self, obj) -> Optional[str]:
         return obj.department.name if obj.department else None
 
-    def get_imageUrl(self, obj):
+    def get_imageUrl(self, obj) -> Optional[str]:
         if not obj.image:
             return None
         try:
@@ -259,13 +261,13 @@ class DocumentSignatureSerializer(serializers.ModelSerializer):
             'signedAt',
         ]
 
-    def get_stampName(self, obj):
+    def get_stampName(self, obj) -> Optional[str]:
         return obj.stamp.name if obj.stamp else None
 
-    def get_stampType(self, obj):
+    def get_stampType(self, obj) -> Optional[str]:
         return obj.stamp.stamp_type if obj.stamp else None
 
-    def get_isDocumentIntact(self, obj):
+    def get_isDocumentIntact(self, obj) -> bool:
         return obj.is_document_intact()
 
 
@@ -278,13 +280,13 @@ class SignerOptionSerializer(serializers.Serializer):
     role = serializers.SerializerMethodField()
     department = serializers.SerializerMethodField()
 
-    def get_fullName(self, obj):
+    def get_fullName(self, obj) -> str:
         return obj.get_full_name().strip() or obj.username
 
-    def get_role(self, obj):
+    def get_role(self, obj) -> str:
         return _resolve_user_role(obj)
 
-    def get_department(self, obj):
+    def get_department(self, obj) -> Optional[str]:
         profile = getattr(obj, 'profile', None)
         if profile and profile.department:
             return profile.department.name

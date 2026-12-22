@@ -70,7 +70,13 @@ Start PostgreSQL and Django from the repository root:
 docker compose --env-file backend/.env.docker up --build
 ```
 
-The Django web application is available at `http://localhost:8000/`. Compose waits for PostgreSQL to become healthy and applies migrations before starting the Django development server. Keep this terminal open while using the backend. Press `Ctrl+C` to stop the foreground services.
+The Django web application is available at `http://localhost:8000/`. Interactive Swagger API docs (`/api/v1/docs/`) and Redoc (`/api/v1/redoc/`) are available when `DEBUG=True`. To populate sample departments, role accounts (`admin`, `ceo`, `manager`, `editor`, `user`), templates, documents, and signature requests for local development or mobile testing:
+
+```powershell
+docker compose --env-file backend/.env.docker exec backend python manage.py seed_demo
+```
+
+Compose waits for PostgreSQL to become healthy and applies migrations before starting the Django development server. Keep this terminal open while using the backend. Press `Ctrl+C` to stop the foreground services.
 
 ## Run the Expo Mobile Application
 

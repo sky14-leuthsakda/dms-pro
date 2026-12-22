@@ -1,4 +1,9 @@
-import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import axios, {
+  create,
+  isAxiosError,
+  type AxiosError,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import { API_BASE_URL } from '../../config/api';
 import { storage } from '../storage';
 import type { ApiErrorEnvelope, AuthTokens } from '../../types/auth';
@@ -16,7 +21,7 @@ export const setUnauthorizedHandler = (handler: UnauthorizedListener | null): vo
   unauthorizedListener = handler;
 };
 
-export const apiClient = axios.create({
+export const apiClient = create({
   baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
@@ -113,7 +118,7 @@ apiClient.interceptors.response.use(
  * Extract a user-facing Lao/API error message from the backend error envelope.
  */
 export const extractApiErrorMessage = (error: unknown, fallback: string): string => {
-  if (!axios.isAxiosError(error)) {
+  if (!isAxiosError(error)) {
     return fallback;
   }
 

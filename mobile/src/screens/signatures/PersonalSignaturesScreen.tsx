@@ -431,7 +431,7 @@ export const PersonalSignaturesScreen = () => {
               <PenTool size={40} color={colors.textMuted} />
               <Text style={styles.emptyTitle}>ຍັງບໍ່ມີລາຍເຊັນສ່ວນຕົວ</Text>
               <Text style={styles.emptyDesc}>
-                ກົດປຸ່ມ "ເພີ່ມລາຍເຊັນ" ເພື່ອອັບໂຫຼດລາຍເຊັນໃໝ່
+                ກົດປຸ່ມ &ldquo;ເພີ່ມລາຍເຊັນ&rdquo; ເພື່ອອັບໂຫຼດລາຍເຊັນໃໝ່
               </Text>
             </View>
           }

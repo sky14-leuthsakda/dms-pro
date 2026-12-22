@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -23,13 +23,13 @@ export const LandingScreen = () => {
   const navigation = useNavigation<LandingNavProp>();
   const navigatedRef = useRef(false);
 
-  const logoOpacity = useRef(new Animated.Value(0)).current;
-  const logoScale = useRef(new Animated.Value(0.72)).current;
-  const ringScale = useRef(new Animated.Value(0.85)).current;
-  const ringOpacity = useRef(new Animated.Value(0)).current;
-  const textOpacity = useRef(new Animated.Value(0)).current;
-  const textTranslateY = useRef(new Animated.Value(16)).current;
-  const progressScaleX = useRef(new Animated.Value(0.05)).current;
+  const [logoOpacity] = useState(() => new Animated.Value(0));
+  const [logoScale] = useState(() => new Animated.Value(0.72));
+  const [ringScale] = useState(() => new Animated.Value(0.85));
+  const [ringOpacity] = useState(() => new Animated.Value(0));
+  const [textOpacity] = useState(() => new Animated.Value(0));
+  const [textTranslateY] = useState(() => new Animated.Value(16));
+  const [progressScaleX] = useState(() => new Animated.Value(0.05));
 
   const goToWelcome = useCallback(() => {
     if (navigatedRef.current) return;

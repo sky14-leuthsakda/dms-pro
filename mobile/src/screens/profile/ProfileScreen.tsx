@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -92,11 +92,15 @@ export const ProfileScreen = () => {
   const [twoFaError, setTwoFaError] = useState<string | null>(null);
   const [twoFaSuccess, setTwoFaSuccess] = useState<string | null>(null);
 
-  useEffect(() => {
+  const userProfileKey = `${user?.firstName ?? ''}|${user?.lastName ?? ''}|${user?.email ?? ''}`;
+  const [syncedUserKey, setSyncedUserKey] = useState(userProfileKey);
+
+  if (syncedUserKey !== userProfileKey) {
+    setSyncedUserKey(userProfileKey);
     setFirstName(user?.firstName || '');
     setLastName(user?.lastName || '');
     setEmail(user?.email || '');
-  }, [user?.firstName, user?.lastName, user?.email]);
+  }
 
   const roleLabel = (user?.role && ROLE_LABELS[user.role]) || user?.role || 'ພະນັກງານ';
   const is2faEnabled = Boolean(user?.is2faEnabled);
