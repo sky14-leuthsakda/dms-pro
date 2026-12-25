@@ -15,6 +15,7 @@ from services.crypto_service import calculate_file_hash
 
 from .. import policies
 from ..models import DocumentSignature, OrganizationStamp, PersonalSignature, SavedSignature, SignatureRequest
+from .stamp_processing import process_circular_stamp_image
 
 MAX_SIGNATURE_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -201,6 +202,24 @@ def delete_personal_signature(personal_sig, user):
             pass
 
 
+def preview_circular_stamp_image(user, image_file):
+    """Validate and process an uploaded stamp in memory without persisting it."""
+    if not policies.can_manage_stamps(user):
+        raise PermissionDenied('Only CEO or Admin users may manage organization stamps.')
+
+    validate_image_file(image_file, max_size=MAX_SIGNATURE_IMAGE_BYTES)
+    processed = process_circular_stamp_image(image_file)
+    raw_bytes = processed.read()
+    with Image.open(io.BytesIO(raw_bytes)) as img:
+        width, height = img.size
+    encoded = base64.b64encode(raw_bytes).decode('ascii')
+    return {
+        'previewDataUrl': f'data:image/png;base64,{encoded}',
+        'width': width,
+        'height': height,
+    }
+
+
 @transaction.atomic
 def create_organization_stamp(user, name, stamp_type, image_file, department=None, is_active=True):
     """Create a department or company OrganizationStamp (CEO/Admin only)."""
@@ -208,12 +227,13 @@ def create_organization_stamp(user, name, stamp_type, image_file, department=Non
         raise PermissionDenied('Only CEO or Admin users may manage organization stamps.')
 
     validate_image_file(image_file, max_size=MAX_SIGNATURE_IMAGE_BYTES)
+    processed_image = process_circular_stamp_image(image_file)
 
     stamp = OrganizationStamp(
         name=name.strip(),
         stamp_type=stamp_type,
         department=department,
-        image=image_file,
+        image=processed_image,
         is_active=bool(is_active),
         created_by=user,
     )
@@ -250,10 +270,11 @@ def update_organization_stamp(
 
     if image_file is not None:
         validate_image_file(image_file, max_size=MAX_SIGNATURE_IMAGE_BYTES)
+        processed_image = process_circular_stamp_image(image_file)
         if stamp.image and stamp.image.name:
             old_image_name = stamp.image.name
             old_storage = stamp.image.storage
-        stamp.image = image_file
+        stamp.image = processed_image
 
     stamp.clean()
     stamp.save()
@@ -360,15 +381,13 @@ def execute_document_signature(
         stamp_image_data=stamp_image_data,
         document_hash=doc_hash,
         notes=notes,
-        ip_address=ip
+        ip_address=ip,
     )
 
     # Mark any pending requests for this user as signed
-    SignatureRequest.objects.filter(
-        document=document,
-        assigned_to=user,
-        status='pending'
-    ).update(status='signed', completed_at=timezone.now())
+    SignatureRequest.objects.filter(document=document, assigned_to=user, status='pending').update(
+        status='signed', completed_at=timezone.now()
+    )
 
     # Update document status to approved if it was in review
     if document.status == 'review':
@@ -376,8 +395,11 @@ def execute_document_signature(
         document.save(update_fields=['status'])
 
     log_enterprise_action(
-        user, 'sign', document, request,
-        f'ລາຍເຊັນ Digital Signature ບົນເອກະສານ: {document.title} (Cert: {sig.certificate_id})'
+        user,
+        'sign',
+        document,
+        request,
+        f'ລາຍເຊັນ Digital Signature ບົນເອກະສານ: {document.title} (Cert: {sig.certificate_id})',
     )
     notification_service.notify_signature_completed(sig)
 
@@ -387,11 +409,7 @@ def execute_document_signature(
 def save_user_signature(user, signature_data, title=''):
     """ບັນທຶກ ຫຼື ອັບເດດລາຍເຊັນປະຈຳຕົວຂອງ user"""
     saved_sig, _ = SavedSignature.objects.update_or_create(
-        user=user,
-        defaults={
-            'signature_data_url': signature_data,
-            'title': title
-        }
+        user=user, defaults={'signature_data_url': signature_data, 'title': title}
     )
     return saved_sig
 
@@ -406,8 +424,7 @@ def create_signature_request_for_assignee(document, requester, assigned_to, mess
         message=message,
     )
     log_enterprise_action(
-        requester, 'share', document, request,
-        f'ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນຫາ {assigned_to.username} ສຳລັບ: {document.title}'
+        requester, 'share', document, request, f'ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນຫາ {assigned_to.username} ສຳລັບ: {document.title}'
     )
     notification_service.notify_signature_requested(sig_req)
     return sig_req
@@ -422,8 +439,7 @@ def create_signature_request(document, requester, form, request=None):
     sig_req.save()
 
     log_enterprise_action(
-        requester, 'share', document, request,
-        f'ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນຫາ {sig_req.assigned_to.username} ສຳລັບ: {document.title}'
+        requester, 'share', document, request, f'ສົ່ງຄຳຮ້ອງຂໍລາຍເຊັນຫາ {sig_req.assigned_to.username} ສຳລັບ: {document.title}'
     )
     notification_service.notify_signature_requested(sig_req)
     return sig_req

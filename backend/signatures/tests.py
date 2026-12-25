@@ -375,6 +375,82 @@ class PersonalSignatureAndStampTestCase(TestCase):
         signature_service.delete_organization_stamp(stamp, self.admin_user)
         self.assertFalse(storage.exists(current_name))
 
+    def test_circular_stamp_processing_strips_paper_background_and_rejects_blank(self):
+        from PIL import Image, ImageDraw
+
+        # 1. Red circular stamp photographed on wide white paper with an outer gray frame
+        white_paper = Image.new('RGB', (260, 200), (255, 255, 255))
+        paper_draw = ImageDraw.Draw(white_paper)
+        paper_draw.rectangle([10, 10, 250, 190], outline=(215, 215, 215), width=2)
+        paper_draw.ellipse([70, 40, 190, 160], outline=(220, 38, 38), width=8)
+        paper_draw.line([(90, 100), (170, 100)], fill=(220, 38, 38), width=4)
+        red_buf = io.BytesIO()
+        white_paper.save(red_buf, format='JPEG', quality=95)
+        red_upload = SimpleUploadedFile('red_scan.jpg', red_buf.getvalue(), content_type='image/jpeg')
+
+        red_stamp = signature_service.create_organization_stamp(
+            user=self.ceo_user,
+            name='Scanned Red Company Stamp',
+            stamp_type='company',
+            image_file=red_upload,
+        )
+        self.assertTrue(red_stamp.image.name.endswith('.png'))
+        red_bytes = signature_service.read_stamp_image_bytes(red_stamp)
+        with Image.open(io.BytesIO(red_bytes)) as processed_red:
+            self.assertEqual(processed_red.format, 'PNG')
+            self.assertEqual(processed_red.mode, 'RGBA')
+            self.assertEqual(processed_red.width, processed_red.height)
+            self.assertLess(processed_red.width, 160)
+            self.assertEqual(processed_red.getpixel((0, 0))[3], 0)
+            # Inner white paper hollow space (between top arc and center bar) becomes transparent
+            self.assertEqual(
+                processed_red.getpixel((processed_red.width // 2, processed_red.height // 3))[3],
+                0,
+            )
+            # Center horizontal red line remains solid red ink
+            center_bar = processed_red.getpixel(
+                (processed_red.width // 2, processed_red.height // 2)
+            )
+            self.assertGreater(center_bar[3], 220)
+            self.assertGreater(center_bar[0], center_bar[2] + 80)
+
+        # 2. Blue circular department stamp on light-gray background preserves blue ink
+        gray_paper = Image.new('RGB', (220, 220), (242, 242, 242))
+        gray_draw = ImageDraw.Draw(gray_paper)
+        gray_draw.ellipse([50, 50, 170, 170], outline=(37, 99, 235), width=8)
+        gray_draw.ellipse([98, 98, 122, 122], fill=(37, 99, 235))
+        blue_buf = io.BytesIO()
+        gray_paper.save(blue_buf, format='JPEG', quality=95)
+        blue_upload = SimpleUploadedFile('blue_scan.jpg', blue_buf.getvalue(), content_type='image/jpeg')
+
+        blue_stamp = signature_service.create_organization_stamp(
+            user=self.ceo_user,
+            name='Scanned Blue Dept Stamp',
+            stamp_type='department',
+            department=self.dept_finance,
+            image_file=blue_upload,
+        )
+        blue_bytes = signature_service.read_stamp_image_bytes(blue_stamp)
+        with Image.open(io.BytesIO(blue_bytes)) as processed_blue:
+            self.assertEqual(processed_blue.getpixel((0, 0))[3], 0)
+            center_dot = processed_blue.getpixel(
+                (processed_blue.width // 2, processed_blue.height // 2)
+            )
+            self.assertGreater(center_dot[3], 220)
+            self.assertGreater(center_dot[2], center_dot[0] + 80)
+
+        # 3. Blank white image without visible stamp ink is rejected
+        blank_buf = io.BytesIO()
+        Image.new('RGB', (120, 120), (255, 255, 255)).save(blank_buf, format='PNG')
+        blank_upload = SimpleUploadedFile('blank.png', blank_buf.getvalue(), content_type='image/png')
+        with self.assertRaises(ValidationError):
+            signature_service.create_organization_stamp(
+                user=self.ceo_user,
+                name='Blank Stamp',
+                stamp_type='company',
+                image_file=blank_upload,
+            )
+
     def test_execute_signature_with_personal_sig_stamp_and_ip_safety(self):
         personal_sig = signature_service.create_personal_signature(
             user=self.ceo_user,

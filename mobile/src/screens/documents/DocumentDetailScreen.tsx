@@ -1,28 +1,39 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
   ActivityIndicator,
-  TouchableOpacity,
+  KeyboardAvoidingView,
+  Modal,
   Platform,
+  ScrollView,
+  StyleSheet,
   Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import {
+  Building2,
+  Calendar,
   Download,
   Edit3,
-  MessageSquare,
+  Eye,
+  FileText,
+  HardDrive,
+  PenTool,
   Send,
   Share2,
   Star,
   Trash2,
+  User as UserIcon,
+  X,
 } from 'lucide-react-native';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
+import { SectionHeader } from '../../components/common/SectionHeader';
 import { documentsApi } from '../../services/api/documents.api';
 import { signaturesApi } from '../../services/api/signatures.api';
 import { extractApiErrorMessage } from '../../services/api/client';
@@ -36,9 +47,17 @@ import type {
   SignerOption,
 } from '../../types/document';
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
+import {
+  colors,
+  fontFamilies,
+  radii,
+  shadows,
+  spacing,
+  textStyles,
+} from '../../theme';
 
 type DocumentDetailRouteProp = RouteProp<RootStackParamList, 'DocumentDetail'>;
+type ActiveSheet = 'sign' | 'edit' | 'share' | null;
 
 const STATUS_OPTIONS: { value: DocumentStatus; label: string }[] = [
   { value: 'draft', label: 'ສະບັບຮ່າງ' },
@@ -47,12 +66,28 @@ const STATUS_OPTIONS: { value: DocumentStatus; label: string }[] = [
   { value: 'archived', label: 'ເກັບມ້ຽນ' },
 ];
 
-const CONFIDENTIALITY_OPTIONS: { value: ConfidentialityLevel; label: string }[] = [
-  { value: 'public', label: 'ສາທາລະນະ' },
+const CONFIDENTIALITY_OPTIONS: {
+  value: ConfidentialityLevel;
+  label: string;
+}[] = [
+  { value: 'public', label: 'ທົ່ວອົງກອນ' },
   { value: 'internal', label: 'ພາຍໃນພະແນກ' },
   { value: 'confidential', label: 'ຄວາມລັບ' },
   { value: 'restricted', label: 'ຈຳກັດສິດ' },
 ];
+
+const getStatusTone = (status: DocumentStatus) => {
+  switch (status) {
+    case 'approved':
+      return { bg: colors.successLight, text: colors.success };
+    case 'review':
+      return { bg: colors.warningLight, text: colors.warning };
+    case 'archived':
+      return { bg: colors.background, text: colors.textSubtle };
+    default:
+      return { bg: colors.primaryLight, text: colors.primary };
+  }
+};
 
 export const DocumentDetailScreen = () => {
   const navigation = useNavigation();
@@ -64,20 +99,23 @@ export const DocumentDetailScreen = () => {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
-  const [downloadingVersionId, setDownloadingVersionId] = useState<number | null>(null);
+  const [downloadingVersionId, setDownloadingVersionId] = useState<number | null>(
+    null
+  );
+
+  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
 
   const [commentText, setCommentText] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
 
-  const [showSigners, setShowSigners] = useState(false);
   const [signers, setSigners] = useState<SignerOption[]>([]);
+  const [loadingSigners, setLoadingSigners] = useState(false);
   const [selectedSignerId, setSelectedSignerId] = useState<number | null>(null);
   const [requestMessage, setRequestMessage] = useState('');
   const [sendingRequest, setSendingRequest] = useState(false);
 
-  // Edit metadata panel state
-  const [showEditPanel, setShowEditPanel] = useState(false);
+  // Edit metadata modal state
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editStatus, setEditStatus] = useState<DocumentStatus>('draft');
@@ -85,12 +123,13 @@ export const DocumentDetailScreen = () => {
     useState<ConfidentialityLevel>('internal');
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // Share link generator panel state
-  const [showSharePanel, setShowSharePanel] = useState(false);
+  // Share link modal state
   const [allowDownload, setAllowDownload] = useState(false);
   const [expiresInDaysInput, setExpiresInDaysInput] = useState('');
   const [creatingShare, setCreatingShare] = useState(false);
-  const [shareResult, setShareResult] = useState<DocumentShareResponse | null>(null);
+  const [shareResult, setShareResult] = useState<DocumentShareResponse | null>(
+    null
+  );
 
   const [deletingDoc, setDeletingDoc] = useState(false);
 
@@ -106,7 +145,9 @@ export const DocumentDetailScreen = () => {
       const data = await documentsApi.getDocumentDetail(documentId);
       setDocument(data);
     } catch (error: unknown) {
-      setErrorMessage(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍລະອຽດເອກະສານໄດ້'));
+      setErrorMessage(
+        extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍລະອຽດເອກະສານໄດ້')
+      );
     } finally {
       setLoading(false);
     }
@@ -130,7 +171,10 @@ export const DocumentDetailScreen = () => {
       const res = await documentsApi.toggleFavorite(document.id);
       setDocument({ ...document, isFavorite: res.favorited });
     } catch (error: unknown) {
-      showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດປັບປຸງລາຍການໂປດໄດ້'));
+      showAlert(
+        'ຜິດພາດ',
+        extractApiErrorMessage(error, 'ບໍ່ສາມາດປັບປຸງລາຍການໂປດໄດ້')
+      );
     }
   };
 
@@ -147,9 +191,15 @@ export const DocumentDetailScreen = () => {
     setDownloading(true);
     try {
       const blob = await documentsApi.downloadFileBlob(document.id, false);
-      handleWebBlobAction(blob, { download: false, fileName: document.fileName });
+      handleWebBlobAction(blob, {
+        download: false,
+        fileName: document.fileName,
+      });
     } catch (error: unknown) {
-      showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດດາວໂຫຼດໄຟລ໌ເອກະສານໄດ້'));
+      showAlert(
+        'ຜິດພາດ',
+        extractApiErrorMessage(error, 'ບໍ່ສາມາດດາວໂຫຼດໄຟລ໌ເອກະສານໄດ້')
+      );
     } finally {
       setDownloading(false);
     }
@@ -167,22 +217,29 @@ export const DocumentDetailScreen = () => {
 
     setDownloadingVersionId(versionId);
     try {
-      const blob = await documentsApi.downloadVersionFileBlob(document.id, versionId, true);
+      const blob = await documentsApi.downloadVersionFileBlob(
+        document.id,
+        versionId,
+        true
+      );
       handleWebBlobAction(blob, { download: true, fileName });
     } catch (error: unknown) {
-      showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດດາວໂຫຼດສະບັບເອກະສານໄດ້'));
+      showAlert(
+        'ຜິດພາດ',
+        extractApiErrorMessage(error, 'ບໍ່ສາມາດດາວໂຫຼດສະບັບເອກະສານໄດ້')
+      );
     } finally {
       setDownloadingVersionId(null);
     }
   };
 
-  const handleOpenEdit = () => {
+  const openEditSheet = () => {
     if (!document) return;
     setEditTitle(document.title);
     setEditDescription(document.description || '');
     setEditStatus(document.status);
     setEditConfidentiality(document.confidentiality || 'internal');
-    setShowEditPanel((prev) => !prev);
+    setActiveSheet('edit');
   };
 
   const handleSaveEdit = async () => {
@@ -201,10 +258,13 @@ export const DocumentDetailScreen = () => {
         confidentiality: editConfidentiality,
       });
       setDocument(updated);
-      setShowEditPanel(false);
+      setActiveSheet(null);
       showAlert('ສຳເລັດ', 'ອັບເດດຂໍ້ມູນເອກະສານຮຽບຮ້ອຍແລ້ວ');
     } catch (error: unknown) {
-      showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດແກ້ໄຂເອກະສານໄດ້'));
+      showAlert(
+        'ຜິດພາດ',
+        extractApiErrorMessage(error, 'ບໍ່ສາມາດແກ້ໄຂເອກະສານໄດ້')
+      );
     } finally {
       setSavingEdit(false);
     }
@@ -224,12 +284,16 @@ export const DocumentDetailScreen = () => {
             navigation.goBack();
           });
         } catch (error: unknown) {
-          showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດລຶບເອກະສານໄດ້'));
+          showAlert(
+            'ຜິດພາດ',
+            extractApiErrorMessage(error, 'ບໍ່ສາມາດລຶບເອກະສານໄດ້')
+          );
         } finally {
           setDeletingDoc(false);
         }
       },
-      true
+      true,
+      'trash'
     );
   };
 
@@ -259,7 +323,10 @@ export const DocumentDetailScreen = () => {
       setShareResult(res);
       showAlert('ສຳເລັດ', 'ສ້າງລິ້ງແບ່ງປັນເອກະສານຮຽບຮ້ອຍແລ້ວ');
     } catch (error: unknown) {
-      showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດສ້າງລິ້ງແບ່ງປັນໄດ້'));
+      showAlert(
+        'ຜິດພາດ',
+        extractApiErrorMessage(error, 'ບໍ່ສາມາດສ້າງລິ້ງແບ່ງປັນໄດ້')
+      );
     } finally {
       setCreatingShare(false);
     }
@@ -269,14 +336,20 @@ export const DocumentDetailScreen = () => {
     if (!document || !commentText.trim()) return;
     setSubmittingComment(true);
     try {
-      const newComment = await documentsApi.addComment(document.id, commentText.trim());
+      const newComment = await documentsApi.addComment(
+        document.id,
+        commentText.trim()
+      );
       setDocument({
         ...document,
         comments: [...(document.comments || []), newComment],
       });
       setCommentText('');
     } catch (error: unknown) {
-      showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດສົ່ງຄຳເຫັນໄດ້'));
+      showAlert(
+        'ຜິດພາດ',
+        extractApiErrorMessage(error, 'ບໍ່ສາມາດສົ່ງຄຳເຫັນໄດ້')
+      );
     } finally {
       setSubmittingComment(false);
     }
@@ -296,12 +369,17 @@ export const DocumentDetailScreen = () => {
             prev
               ? {
                   ...prev,
-                  comments: (prev.comments || []).filter((c) => c.id !== commentId),
+                  comments: (prev.comments || []).filter(
+                    (c) => c.id !== commentId
+                  ),
                 }
               : prev
           );
         } catch (error: unknown) {
-          showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດລຶບຄຳເຫັນໄດ້'));
+          showAlert(
+            'ຜິດພາດ',
+            extractApiErrorMessage(error, 'ບໍ່ສາມາດລຶບຄຳເຫັນໄດ້')
+          );
         } finally {
           setDeletingCommentId(null);
         }
@@ -310,15 +388,20 @@ export const DocumentDetailScreen = () => {
     );
   };
 
-  const handleToggleRequestSignature = async () => {
-    const nextOpen = !showSigners;
-    setShowSigners(nextOpen);
-    if (nextOpen && signers.length === 0) {
+  const openSignatureSheet = async () => {
+    setActiveSheet('sign');
+    if (signers.length === 0) {
+      setLoadingSigners(true);
       try {
         const list = await signaturesApi.getSigners();
         setSigners(Array.isArray(list) ? list : []);
       } catch (error: unknown) {
-        showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍຊື່ຜູ້ເຊັນໄດ້'));
+        showAlert(
+          'ຜິດພາດ',
+          extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍຊື່ຜູ້ເຊັນໄດ້')
+        );
+      } finally {
+        setLoadingSigners(false);
       }
     }
   };
@@ -336,11 +419,14 @@ export const DocumentDetailScreen = () => {
         requestMessage.trim()
       );
       showAlert('ສຳເລັດ', 'ສົ່ງຄຳຂໍເຊັນເອກະສານຮຽບຮ້ອຍແລ້ວ');
-      setShowSigners(false);
+      setActiveSheet(null);
       setSelectedSignerId(null);
       setRequestMessage('');
     } catch (error: unknown) {
-      showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດສົ່ງຄຳຂໍເຊັນໄດ້'));
+      showAlert(
+        'ຜິດພາດ',
+        extractApiErrorMessage(error, 'ບໍ່ສາມາດສົ່ງຄຳຂໍເຊັນໄດ້')
+      );
     } finally {
       setSendingRequest(false);
     }
@@ -363,389 +449,639 @@ export const DocumentDetailScreen = () => {
     );
   }
 
-  const authorName = document.author?.fullName || document.author?.username || '-';
+  const authorName =
+    document.author?.fullName || document.author?.username || '-';
   const formattedDate = new Date(document.updatedAt).toLocaleDateString('lo-LA');
+  const statusTone = getStatusTone(document.status);
+  const statusLabel =
+    STATUS_OPTIONS.find((s) => s.value === document.status)?.label ||
+    document.statusDisplay ||
+    document.status;
+  const confLabel =
+    CONFIDENTIALITY_OPTIONS.find((c) => c.value === document.confidentiality)
+      ?.label ||
+    document.confidentialityDisplay ||
+    'ພາຍໃນພະແນກ';
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.card}>
-        <View style={styles.headerRow}>
-          <Text style={styles.title}>{document.title}</Text>
-          <TouchableOpacity onPress={handleToggleFavorite} style={styles.favButton}>
-            <Star
-              size={22}
-              color={document.isFavorite ? colors.warning : colors.textMuted}
-              fill={document.isFavorite ? colors.warning : 'transparent'}
-            />
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Hero File Spotlight Card */}
+        <View style={styles.card}>
+          <View style={styles.heroHeader}>
+            <View style={styles.extBadgeBox}>
+              <FileText size={20} color={colors.primary} />
+              <Text style={styles.extBadgeText}>
+                {(document.fileExtension || 'FILE').toUpperCase()}
+              </Text>
+            </View>
+
+            <View style={styles.heroTitleWrap}>
+              <Text style={styles.title}>{document.title}</Text>
+              <View style={styles.badgesRow}>
+                <View
+                  style={[styles.pillBadge, { backgroundColor: statusTone.bg }]}
+                >
+                  <Text
+                    style={[styles.pillBadgeText, { color: statusTone.text }]}
+                  >
+                    {statusLabel}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.pillBadge,
+                    { backgroundColor: colors.infoLight },
+                  ]}
+                >
+                  <Text style={[styles.pillBadgeText, { color: colors.info }]}>
+                    {confLabel}
+                  </Text>
+                </View>
+
+                {Boolean(document.category?.name) && (
+                  <View
+                    style={[
+                      styles.pillBadge,
+                      { backgroundColor: colors.background },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.pillBadgeText,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {document.category?.name}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleToggleFavorite}
+              style={styles.favButton}
+              accessibilityLabel="ລາຍການໂປດ"
+            >
+              <Star
+                size={21}
+                color={document.isFavorite ? colors.warning : colors.textMuted}
+                fill={document.isFavorite ? colors.warning : 'transparent'}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {Boolean(document.description) && (
+            <View style={styles.descriptionBox}>
+              <Text style={styles.description}>{document.description}</Text>
+            </View>
+          )}
+
+          {/* 2x2 Clean Metadata Grid */}
+          <View style={styles.metaGrid}>
+            <View style={styles.metaTile}>
+              <View style={styles.metaLabelRow}>
+                <UserIcon size={13} color={colors.textSubtle} />
+                <Text style={styles.metaLabel}>ຜູ້ສ້າງ</Text>
+              </View>
+              <Text style={styles.metaValue} numberOfLines={1}>
+                {authorName}
+              </Text>
+            </View>
+
+            <View style={styles.metaTile}>
+              <View style={styles.metaLabelRow}>
+                <Building2 size={13} color={colors.textSubtle} />
+                <Text style={styles.metaLabel}>ພະແນກ</Text>
+              </View>
+              <Text style={styles.metaValue} numberOfLines={1}>
+                {document.department?.name || 'ທົ່ວອົງກອນ'}
+              </Text>
+            </View>
+
+            <View style={styles.metaTile}>
+              <View style={styles.metaLabelRow}>
+                <HardDrive size={13} color={colors.textSubtle} />
+                <Text style={styles.metaLabel}>ຂະໜາດໄຟລ໌</Text>
+              </View>
+              <Text style={styles.metaValue} numberOfLines={1}>
+                {document.fileSize}
+              </Text>
+            </View>
+
+            <View style={styles.metaTile}>
+              <View style={styles.metaLabelRow}>
+                <Calendar size={13} color={colors.textSubtle} />
+                <Text style={styles.metaLabel}>ອັບເດດລ່າສຸດ</Text>
+              </View>
+              <Text style={styles.metaValue} numberOfLines={1}>
+                {formattedDate}
+              </Text>
+            </View>
+          </View>
+
+          {/* Interactive File Attachment Bar */}
+          <TouchableOpacity
+            style={styles.fileBar}
+            onPress={handleOpenFile}
+            disabled={downloading}
+            activeOpacity={0.8}
+          >
+            <View style={styles.fileBarLeft}>
+              <View style={styles.fileBarIcon}>
+                {downloading ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <Eye size={17} color={colors.onPrimary} />
+                )}
+              </View>
+              <View style={styles.fileBarTextWrap}>
+                <Text style={styles.fileBarAction}>
+                  {downloading ? 'ກຳລັງໂຫຼດໄຟລ໌...' : 'ເປີດເບິ່ງ / ດາວໂຫຼດເອກະສານ'}
+                </Text>
+                <Text style={styles.fileBarName} numberOfLines={1}>
+                  {document.fileName}
+                </Text>
+              </View>
+            </View>
+            <Download size={18} color={colors.primary} />
           </TouchableOpacity>
         </View>
-        <Text style={styles.docNumber}>{document.fileName}</Text>
 
-        {Boolean(document.description) && (
-          <Text style={styles.description}>{document.description}</Text>
-        )}
+        {/* Quick Actions Strip */}
+        <View style={styles.quickActionsBar}>
+          <TouchableOpacity
+            style={styles.quickActionCard}
+            onPress={openSignatureSheet}
+            activeOpacity={0.78}
+          >
+            <View
+              style={[
+                styles.quickActionIcon,
+                { backgroundColor: colors.warningLight },
+              ]}
+            >
+              <PenTool size={18} color={colors.warning} />
+            </View>
+            <Text style={styles.quickActionLabel} numberOfLines={1}>
+              ຂໍລາຍເຊັນ
+            </Text>
+          </TouchableOpacity>
 
-        <View style={styles.divider} />
-
-        <View style={styles.row}>
-          <Text style={styles.label}>ສະຖານະ:</Text>
-          <Text style={styles.value}>{document.statusDisplay || document.status}</Text>
-        </View>
-
-        <View style={styles.row}>
-          <Text style={styles.label}>ລະດັບຄວາມລັບ:</Text>
-          <Text style={styles.value}>
-            {document.confidentialityDisplay || document.confidentiality || '-'}
-          </Text>
-        </View>
-
-        <View style={styles.row}>
-          <Text style={styles.label}>ໝວດໝູ່:</Text>
-          <Text style={styles.value}>{document.category?.name || '-'}</Text>
-        </View>
-
-        <View style={styles.row}>
-          <Text style={styles.label}>ພະແນກ:</Text>
-          <Text style={styles.value}>{document.department?.name || 'ທົ່ວອົງກອນ'}</Text>
-        </View>
-
-        <View style={styles.row}>
-          <Text style={styles.label}>ຂະໜາດ:</Text>
-          <Text style={styles.value}>
-            {document.fileSize} ({document.fileExtension.toUpperCase()})
-          </Text>
-        </View>
-
-        <View style={styles.row}>
-          <Text style={styles.label}>ອັບເດດລ່າສຸດ:</Text>
-          <Text style={styles.value}>{formattedDate}</Text>
-        </View>
-
-        <View style={styles.row}>
-          <Text style={styles.label}>ຜູ້ສ້າງ:</Text>
-          <Text style={styles.value}>{authorName}</Text>
-        </View>
-      </View>
-
-      <View style={styles.actionsGroup}>
-        <Button
-          title="ເປີດເບິ່ງ / ດາວໂຫຼດເອກະສານ"
-          onPress={handleOpenFile}
-          loading={downloading}
-          style={styles.actionButton}
-        />
-        <Button
-          title="ສົ່ງຄຳຂໍເຊັນເອກະສານ"
-          variant="outline"
-          onPress={handleToggleRequestSignature}
-          style={styles.actionButton}
-        />
-
-        {(document.canEdit || document.canShare || document.canDelete) && (
-          <View style={styles.secondaryActionsRow}>
-            {document.canEdit && (
-              <TouchableOpacity
-                style={styles.secondaryActionBtn}
-                onPress={handleOpenEdit}
-                activeOpacity={0.75}
+          {document.canShare && (
+            <TouchableOpacity
+              style={styles.quickActionCard}
+              onPress={() => setActiveSheet('share')}
+              activeOpacity={0.78}
+            >
+              <View
+                style={[
+                  styles.quickActionIcon,
+                  { backgroundColor: colors.infoLight },
+                ]}
               >
-                <Edit3 size={16} color={colors.primary} />
-                <Text style={styles.secondaryActionText}>ແກ້ໄຂຂໍ້ມູນ</Text>
-              </TouchableOpacity>
-            )}
-            {document.canShare && (
-              <TouchableOpacity
-                style={styles.secondaryActionBtn}
-                onPress={() => setShowSharePanel((prev) => !prev)}
-                activeOpacity={0.75}
+                <Share2 size={18} color={colors.info} />
+              </View>
+              <Text style={styles.quickActionLabel} numberOfLines={1}>
+                ແບ່ງປັນລິ້ງ
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {document.canEdit && (
+            <TouchableOpacity
+              style={styles.quickActionCard}
+              onPress={openEditSheet}
+              activeOpacity={0.78}
+            >
+              <View
+                style={[
+                  styles.quickActionIcon,
+                  { backgroundColor: colors.primaryLight },
+                ]}
               >
-                <Share2 size={16} color={colors.primary} />
-                <Text style={styles.secondaryActionText}>ແບ່ງປັນລິ້ງ</Text>
-              </TouchableOpacity>
-            )}
-            {document.canDelete && (
-              <TouchableOpacity
-                style={[styles.secondaryActionBtn, styles.dangerActionBtn]}
-                onPress={handleDeleteDocument}
-                disabled={deletingDoc}
-                activeOpacity={0.75}
+                <Edit3 size={18} color={colors.primary} />
+              </View>
+              <Text style={styles.quickActionLabel} numberOfLines={1}>
+                ແກ້ໄຂ
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {document.canDelete && (
+            <TouchableOpacity
+              style={styles.quickActionCard}
+              onPress={handleDeleteDocument}
+              disabled={deletingDoc}
+              activeOpacity={0.78}
+            >
+              <View
+                style={[
+                  styles.quickActionIcon,
+                  { backgroundColor: colors.dangerLight },
+                ]}
               >
                 {deletingDoc ? (
                   <ActivityIndicator size="small" color={colors.danger} />
                 ) : (
-                  <>
-                    <Trash2 size={16} color={colors.danger} />
-                    <Text style={[styles.secondaryActionText, styles.dangerActionText]}>
-                      ລຶບລົງຖັງ
-                    </Text>
-                  </>
+                  <Trash2 size={18} color={colors.danger} />
                 )}
-              </TouchableOpacity>
-            )}
+              </View>
+              <Text
+                style={[styles.quickActionLabel, { color: colors.danger }]}
+                numberOfLines={1}
+              >
+                ລຶບອອກ
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Versions History Card */}
+        {document.versions && document.versions.length > 0 && (
+          <View style={styles.card}>
+            <SectionHeader
+              title={`ປະຫວັດສະບັບ (${document.versions.length})`}
+            />
+            {document.versions.map((ver, idx) => {
+              const isLast = idx === document.versions.length - 1;
+              return (
+                <View
+                  key={ver.id}
+                  style={[styles.versionRow, isLast && styles.lastListItem]}
+                >
+                  <View style={styles.versionTag}>
+                    <Text style={styles.versionTagText}>
+                      v{ver.versionNumber}
+                    </Text>
+                  </View>
+                  <View style={styles.versionInfo}>
+                    <Text style={styles.listItemTitle} numberOfLines={1}>
+                      {ver.fileName}
+                    </Text>
+                    <Text style={styles.mutedText}>
+                      {ver.fileSize}
+                      {ver.note ? ` • ${ver.note}` : ''}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.versionDownloadBtn}
+                    onPress={() => handleDownloadVersion(ver.id, ver.fileName)}
+                    disabled={downloadingVersionId === ver.id}
+                    accessibilityLabel="ດາວໂຫຼດສະບັບນີ້"
+                  >
+                    {downloadingVersionId === ver.id ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <Download size={16} color={colors.primary} />
+                    )}
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
           </View>
         )}
-      </View>
 
-      {/* Edit Document Panel */}
-      {document.canEdit && showEditPanel && (
+        {/* Comments Thread Card */}
         <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Edit3 size={16} color={colors.primary} />
-            <Text style={styles.sectionTitle}>ແກ້ໄຂຂໍ້ມູນເອກະສານ</Text>
-          </View>
-
-          <Input
-            label="ຫົວຂໍ້ເອກະສານ *"
-            value={editTitle}
-            onChangeText={setEditTitle}
-            placeholder="ປ້ອນຫົວຂໍ້..."
+          <SectionHeader
+            title={`ຄຳເຫັນ (${document.comments?.length || 0})`}
           />
 
-          <Input
-            label="ຄຳອະທິບາຍ"
-            value={editDescription}
-            onChangeText={setEditDescription}
-            placeholder="ປ້ອນຄຳອະທິບາຍ..."
-            multiline
-          />
-
-          <Text style={styles.fieldLabel}>ສະຖານະ</Text>
-          <View style={styles.chipsRow}>
-            {STATUS_OPTIONS.map((opt) => {
-              const isSelected = editStatus === opt.value;
+          {document.comments && document.comments.length > 0 ? (
+            document.comments.map((c, idx) => {
+              const canDeleteComment =
+                c.user?.id === user?.id || user?.role === 'admin';
+              const commenterName =
+                c.user?.fullName || c.user?.username || 'ຜູ້ໃຊ້';
+              const initial = commenterName.slice(0, 1).toUpperCase();
+              const isLast = idx === document.comments.length - 1;
               return (
-                <TouchableOpacity
-                  key={opt.value}
-                  style={[styles.chip, isSelected && styles.chipActive]}
-                  onPress={() => setEditStatus(opt.value)}
+                <View
+                  key={c.id}
+                  style={[styles.commentRow, isLast && styles.lastListItem]}
                 >
-                  <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
+                  <View style={styles.commentAvatar}>
+                    <Text style={styles.commentAvatarText}>{initial}</Text>
+                  </View>
+                  <View style={styles.commentContent}>
+                    <Text style={styles.listItemTitle}>{commenterName}</Text>
+                    <Text style={styles.commentBody}>{c.comment}</Text>
+                  </View>
+                  {canDeleteComment && (
+                    <TouchableOpacity
+                      style={styles.commentDeleteBtn}
+                      onPress={() => handleDeleteComment(c.id)}
+                      disabled={deletingCommentId === c.id}
+                      accessibilityLabel="ລຶບຄຳເຫັນ"
+                    >
+                      {deletingCommentId === c.id ? (
+                        <ActivityIndicator size="small" color={colors.danger} />
+                      ) : (
+                        <Trash2 size={15} color={colors.danger} />
+                      )}
+                    </TouchableOpacity>
+                  )}
+                </View>
               );
-            })}
-          </View>
-
-          <Text style={styles.fieldLabel}>ລະດັບຄວາມລັບ</Text>
-          <View style={styles.chipsRow}>
-            {CONFIDENTIALITY_OPTIONS.map((opt) => {
-              const isSelected = editConfidentiality === opt.value;
-              return (
-                <TouchableOpacity
-                  key={opt.value}
-                  style={[styles.chip, isSelected && styles.chipActive]}
-                  onPress={() => setEditConfidentiality(opt.value)}
-                >
-                  <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <View style={styles.panelActions}>
-            <Button
-              title="ຍົກເລີກ"
-              variant="outline"
-              onPress={() => setShowEditPanel(false)}
-              style={styles.halfBtn}
-            />
-            <Button
-              title="ບັນທຶກການແກ້ໄຂ"
-              onPress={handleSaveEdit}
-              loading={savingEdit}
-              style={styles.halfBtn}
-            />
-          </View>
-        </View>
-      )}
-
-      {/* Share Link Panel */}
-      {document.canShare && showSharePanel && (
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Share2 size={16} color={colors.primary} />
-            <Text style={styles.sectionTitle}>ສ້າງລິ້ງແບ່ງປັນເອກະສານ</Text>
-          </View>
-
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>ອະນຸຍາດໃຫ້ດາວໂຫຼດໄຟລ໌</Text>
-            <Switch
-              value={allowDownload}
-              onValueChange={setAllowDownload}
-              trackColor={{ false: colors.border, true: colors.primaryLight }}
-              thumbColor={allowDownload ? colors.primary : colors.textMuted}
-            />
-          </View>
-
-          <Input
-            label="ຈຳນວນວັນໝົດອາຍຸ (1 - 365 ຫຼື ປະວ່າງຖ້າບໍ່ໝົດອາຍຸ)"
-            placeholder="ເຊັ່ນ: 7"
-            value={expiresInDaysInput}
-            onChangeText={(text) => setExpiresInDaysInput(text.replace(/[^0-9]/g, ''))}
-            keyboardType="number-pad"
-          />
-
-          <Button
-            title="ສ້າງລິ້ງແບ່ງປັນ"
-            onPress={handleCreateShareLink}
-            loading={creatingShare}
-          />
-
-          {shareResult && (
-            <View style={styles.shareResultBox}>
-              <Text style={styles.shareResultTitle}>ລິ້ງແບ່ງປັນທີ່ສ້າງສຳເລັດ:</Text>
-              <Text style={styles.shareResultUrl} selectable>
-                {shareResult.sharePath}
-              </Text>
-              <Text style={styles.mutedText}>
-                ສິດດາວໂຫຼດ: {shareResult.allowDownload ? 'ອະນຸຍາດ' : 'ເບິ່ງເທົ່ານັ້ນ'}
-                {shareResult.expiresAt
-                  ? ` • ໝົດອາຍຸ: ${new Date(shareResult.expiresAt).toLocaleDateString('lo-LA')}`
-                  : ' • ບໍ່ມີກຳນົດໝົດອາຍຸ'}
-              </Text>
-            </View>
-          )}
-        </View>
-      )}
-
-      {showSigners && (
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Send size={16} color={colors.primary} />
-            <Text style={styles.sectionTitle}>ເລືອກຜູ້ເຊັນເອກະສານ</Text>
-          </View>
-          {signers.length === 0 ? (
-            <Text style={styles.mutedText}>ບໍ່ພົບລາຍຊື່ຜູ້ເຊັນ</Text>
+            })
           ) : (
-            <View style={styles.signerList}>
-              {signers.map((signer) => {
-                const isSelected = selectedSignerId === signer.id;
-                return (
-                  <TouchableOpacity
-                    key={signer.id}
-                    style={[styles.signerItem, isSelected && styles.signerItemActive]}
-                    onPress={() => setSelectedSignerId(signer.id)}
-                  >
-                    <Text style={[styles.signerName, isSelected && styles.signerNameActive]}>
-                      {signer.fullName}
-                    </Text>
-                    <Text style={styles.signerMeta}>
-                      {signer.role}
-                      {signer.department ? ` • ${signer.department}` : ''}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <Text style={styles.emptyCommentsText}>
+              ຍັງບໍ່ມີຄຳເຫັນ — ພິມຂໍ້ຄວາມເພື່ອສົນທະນາກ່ຽວກັບເອກະສານນີ້
+            </Text>
           )}
-          <Input
-            label="ຂໍ້ຄວາມເຖິງຜູ້ເຊັນ (ຖ້າມີ)"
-            placeholder="ລະບຸລາຍລະອຽດ..."
-            value={requestMessage}
-            onChangeText={setRequestMessage}
-          />
-          <Button
-            title="ຢືນຢັນສົ່ງຄຳຂໍເຊັນ"
-            onPress={handleSendSignatureRequest}
-            loading={sendingRequest}
-          />
-        </View>
-      )}
 
-      {/* Versions */}
-      {document.versions && document.versions.length > 0 && (
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Download size={16} color={colors.primary} />
-            <Text style={styles.sectionTitle}>ປະຫວັດສະບັບ ({document.versions.length})</Text>
+          {/* Inline Pill Comment Composer */}
+          <View style={styles.commentComposer}>
+            <TextInput
+              style={styles.commentField}
+              placeholder="ຂຽນຄຳເຫັນ..."
+              placeholderTextColor={colors.textMuted}
+              value={commentText}
+              onChangeText={setCommentText}
+              multiline
+            />
+            <TouchableOpacity
+              style={[
+                styles.commentSendBtn,
+                (!commentText.trim() || submittingComment) &&
+                  styles.commentSendBtnDisabled,
+              ]}
+              onPress={handleAddComment}
+              disabled={!commentText.trim() || submittingComment}
+              accessibilityLabel="ສົ່ງຄຳເຫັນ"
+              activeOpacity={0.8}
+            >
+              {submittingComment ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Send size={16} color={colors.onPrimary} />
+              )}
+            </TouchableOpacity>
           </View>
-          {document.versions.map((ver) => (
-            <View key={ver.id} style={styles.versionRow}>
-              <View style={styles.versionInfo}>
-                <Text style={styles.listItemTitle}>
-                  v{ver.versionNumber} • {ver.fileName} ({ver.fileSize})
-                </Text>
-                {Boolean(ver.note) && <Text style={styles.mutedText}>{ver.note}</Text>}
-              </View>
+        </View>
+      </ScrollView>
+
+      {/* Bottom Sheet Modals (Request Signature / Edit Metadata / Share Link) */}
+      <Modal
+        visible={activeSheet !== null}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setActiveSheet(null)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {activeSheet === 'sign'
+                  ? 'ສົ່ງຄຳຂໍເຊັນເອກະສານ'
+                  : activeSheet === 'edit'
+                    ? 'ແກ້ໄຂຂໍ້ມູນເອກະສານ'
+                    : 'ສ້າງລິ້ງແບ່ງປັນເອກະສານ'}
+              </Text>
               <TouchableOpacity
-                style={styles.versionDownloadBtn}
-                onPress={() => handleDownloadVersion(ver.id, ver.fileName)}
-                disabled={downloadingVersionId === ver.id}
-                accessibilityLabel="ດາວໂຫຼດສະບັບນີ້"
+                style={styles.modalCloseBtn}
+                onPress={() => setActiveSheet(null)}
+                accessibilityLabel="ປິດ"
               >
-                {downloadingVersionId === ver.id ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <Download size={16} color={colors.primary} />
-                )}
+                <X size={18} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-          ))}
-        </View>
-      )}
 
-      {/* Comments */}
-      <View style={styles.card}>
-        <View style={styles.sectionHeader}>
-          <MessageSquare size={16} color={colors.primary} />
-          <Text style={styles.sectionTitle}>ຄຳເຫັນ ({document.comments?.length || 0})</Text>
-        </View>
-
-        {document.comments?.map((c) => {
-          const canDeleteComment = c.user?.id === user?.id || user?.role === 'admin';
-          return (
-            <View key={c.id} style={styles.commentRow}>
-              <View style={styles.commentContent}>
-                <Text style={styles.listItemTitle}>{c.user?.fullName || c.user?.username}</Text>
-                <Text style={styles.commentBody}>{c.comment}</Text>
-              </View>
-              {canDeleteComment && (
-                <TouchableOpacity
-                  style={styles.commentDeleteBtn}
-                  onPress={() => handleDeleteComment(c.id)}
-                  disabled={deletingCommentId === c.id}
-                  accessibilityLabel="ລຶບຄຳເຫັນ"
-                >
-                  {deletingCommentId === c.id ? (
-                    <ActivityIndicator size="small" color={colors.danger} />
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {activeSheet === 'sign' && (
+                <View>
+                  <Text style={styles.fieldLabel}>ເລືອກຜູ້ເຊັນອະນຸມັດ</Text>
+                  {loadingSigners ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={colors.primary}
+                      style={styles.sheetLoader}
+                    />
+                  ) : signers.length === 0 ? (
+                    <Text style={styles.mutedText}>ບໍ່ພົບລາຍຊື່ຜູ້ເຊັນ</Text>
                   ) : (
-                    <Trash2 size={16} color={colors.danger} />
+                    <View style={styles.signerList}>
+                      {signers.map((signer) => {
+                        const isSelected = selectedSignerId === signer.id;
+                        return (
+                          <TouchableOpacity
+                            key={signer.id}
+                            style={[
+                              styles.signerItem,
+                              isSelected && styles.signerItemActive,
+                            ]}
+                            onPress={() => setSelectedSignerId(signer.id)}
+                          >
+                            <Text
+                              style={[
+                                styles.signerName,
+                                isSelected && styles.signerNameActive,
+                              ]}
+                            >
+                              {signer.fullName}
+                            </Text>
+                            <Text style={styles.signerMeta}>
+                              {signer.role}
+                              {signer.department ? ` • ${signer.department}` : ''}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                   )}
-                </TouchableOpacity>
-              )}
-            </View>
-          );
-        })}
 
-        <Input
-          placeholder="ຂຽນຄຳເຫັນ..."
-          value={commentText}
-          onChangeText={setCommentText}
-          containerStyle={styles.commentInput}
-        />
-        <Button
-          title="ສົ່ງຄຳເຫັນ"
-          variant="secondary"
-          onPress={handleAddComment}
-          loading={submittingComment}
-          disabled={!commentText.trim()}
-        />
-      </View>
-    </ScrollView>
+                  <Input
+                    label="ຂໍ້ຄວາມເຖິງຜູ້ເຊັນ"
+                    placeholder="ລະບຸລາຍລະອຽດ ຖ້າມີ..."
+                    value={requestMessage}
+                    onChangeText={setRequestMessage}
+                    multiline
+                  />
+                  <Button
+                    title="ຢືນຢັນສົ່ງຄຳຂໍເຊັນ"
+                    onPress={handleSendSignatureRequest}
+                    loading={sendingRequest}
+                  />
+                </View>
+              )}
+
+              {activeSheet === 'edit' && (
+                <View>
+                  <Input
+                    label="ຫົວຂໍ້ເອກະສານ *"
+                    value={editTitle}
+                    onChangeText={setEditTitle}
+                    placeholder="ປ້ອນຫົວຂໍ້..."
+                  />
+                  <Input
+                    label="ຄຳອະທິບາຍ"
+                    value={editDescription}
+                    onChangeText={setEditDescription}
+                    placeholder="ປ້ອນຄຳອະທິບາຍ..."
+                    multiline
+                  />
+
+                  <Text style={styles.fieldLabel}>ສະຖານະ</Text>
+                  <View style={styles.chipsRow}>
+                    {STATUS_OPTIONS.map((opt) => {
+                      const isSelected = editStatus === opt.value;
+                      return (
+                        <TouchableOpacity
+                          key={opt.value}
+                          style={[
+                            styles.chip,
+                            isSelected && styles.chipActive,
+                          ]}
+                          onPress={() => setEditStatus(opt.value)}
+                        >
+                          <Text
+                            style={[
+                              styles.chipText,
+                              isSelected && styles.chipTextActive,
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <Text style={styles.fieldLabel}>ລະດັບການເຂົ້າເຖິງ</Text>
+                  <View style={styles.chipsRow}>
+                    {CONFIDENTIALITY_OPTIONS.map((opt) => {
+                      const isSelected = editConfidentiality === opt.value;
+                      return (
+                        <TouchableOpacity
+                          key={opt.value}
+                          style={[
+                            styles.chip,
+                            isSelected && styles.chipActive,
+                          ]}
+                          onPress={() => setEditConfidentiality(opt.value)}
+                        >
+                          <Text
+                            style={[
+                              styles.chipText,
+                              isSelected && styles.chipTextActive,
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <View style={styles.panelActions}>
+                    <Button
+                      title="ຍົກເລີກ"
+                      variant="outline"
+                      onPress={() => setActiveSheet(null)}
+                      style={styles.halfBtn}
+                    />
+                    <Button
+                      title="ບັນທຶກການແກ້ໄຂ"
+                      onPress={handleSaveEdit}
+                      loading={savingEdit}
+                      style={styles.halfBtn}
+                    />
+                  </View>
+                </View>
+              )}
+
+              {activeSheet === 'share' && (
+                <View>
+                  <View style={styles.switchRow}>
+                    <Text style={styles.switchLabel}>
+                      ອະນຸຍາດໃຫ້ດາວໂຫຼດໄຟລ໌
+                    </Text>
+                    <Switch
+                      value={allowDownload}
+                      onValueChange={setAllowDownload}
+                      trackColor={{
+                        false: colors.border,
+                        true: colors.primaryLight,
+                      }}
+                      thumbColor={
+                        allowDownload ? colors.primary : colors.textMuted
+                      }
+                    />
+                  </View>
+
+                  <Input
+                    label="ຈຳນວນວັນໝົດອາຍຸ (1–365 ຫຼື ປະວ່າງ)"
+                    placeholder="ເຊັ່ນ: 7"
+                    value={expiresInDaysInput}
+                    onChangeText={(text) =>
+                      setExpiresInDaysInput(text.replace(/[^0-9]/g, ''))
+                    }
+                    keyboardType="number-pad"
+                  />
+
+                  <Button
+                    title="ສ້າງລິ້ງແບ່ງປັນ"
+                    onPress={handleCreateShareLink}
+                    loading={creatingShare}
+                  />
+
+                  {shareResult && (
+                    <View style={styles.shareResultBox}>
+                      <Text style={styles.shareResultTitle}>
+                        ລິ້ງແບ່ງປັນທີ່ສ້າງສຳເລັດ:
+                      </Text>
+                      <Text style={styles.shareResultUrl} selectable>
+                        {shareResult.sharePath}
+                      </Text>
+                      <Text style={styles.mutedText}>
+                        ສິດດາວໂຫຼດ:{' '}
+                        {shareResult.allowDownload
+                          ? 'ອະນຸຍາດ'
+                          : 'ເບິ່ງເທົ່ານັ້ນ'}
+                        {shareResult.expiresAt
+                          ? ` • ໝົດອາຍຸ: ${new Date(
+                              shareResult.expiresAt
+                            ).toLocaleDateString('lo-LA')}`
+                          : ' • ບໍ່ມີກຳນົດໝົດອາຍຸ'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: colors.background,
   },
+  container: {
+    flex: 1,
+  },
   content: {
     padding: spacing.base,
-    gap: spacing.md,
+    paddingBottom: spacing.xxl,
+    gap: spacing.base,
   },
   center: {
     flex: 1,
@@ -764,106 +1100,320 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     padding: spacing.base,
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.border,
+    ...shadows.sm,
   },
-  headerRow: {
+  heroHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: spacing.sm,
+    gap: spacing.md,
+  },
+  extBadgeBox: {
+    width: 48,
+    height: 48,
+    borderRadius: radii.md,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  extBadgeText: {
+    fontFamily: fontFamilies.latinBold,
+    fontSize: 9,
+    lineHeight: 12,
+    color: colors.primary,
+    marginTop: 1,
+  },
+  heroTitleWrap: {
+    flex: 1,
+    gap: spacing.xs,
   },
   title: {
-    flex: 1,
     ...textStyles.h3,
-    fontSize: 18,
+    fontSize: 17,
+    lineHeight: 24,
     color: colors.textPrimary,
   },
-  favButton: {
-    padding: spacing.xs,
+  badgesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
-  docNumber: {
-    ...textStyles.caption,
-    fontSize: 13,
-    color: colors.textSubtle,
-    marginTop: spacing.xs,
+  pillBadge: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+  },
+  pillBadgeText: {
+    fontFamily: fontFamilies.laoSemiBold,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  favButton: {
+    padding: 4,
+  },
+  descriptionBox: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.background,
   },
   description: {
     ...textStyles.body,
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 20,
     color: colors.textSecondary,
-    marginTop: spacing.sm,
   },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: 14,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-    gap: spacing.md,
-  },
-  label: {
-    ...textStyles.body,
-    fontSize: 14,
-    color: colors.textSubtle,
-  },
-  value: {
-    ...textStyles.bodyMedium,
-    fontSize: 14,
-    color: colors.textPrimary,
-    flexShrink: 1,
-    textAlign: 'right',
-  },
-  actionsGroup: {
-    gap: 10,
-  },
-  actionButton: {
-    marginTop: 0,
-  },
-  secondaryActionsRow: {
+  metaGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+    marginTop: spacing.md,
   },
-  secondaryActionBtn: {
-    flex: 1,
-    minWidth: '30%',
+  metaTile: {
+    width: '48.5%',
+    backgroundColor: colors.background,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  metaLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryLight,
+    gap: 5,
+    marginBottom: 3,
   },
-  secondaryActionText: {
+  metaLabel: {
+    ...textStyles.caption,
+    fontSize: 11,
+    color: colors.textSubtle,
+  },
+  metaValue: {
     fontFamily: fontFamilies.laoSemiBold,
     fontSize: 13,
-    lineHeight: 20,
-    color: colors.primary,
+    lineHeight: 19,
+    color: colors.textPrimary,
   },
-  dangerActionBtn: {
-    borderColor: colors.danger,
-    backgroundColor: colors.dangerLight,
-  },
-  dangerActionText: {
-    color: colors.danger,
-  },
-  sectionHeader: {
+  fileBar: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.brandSoft,
     gap: spacing.sm,
-    marginBottom: 10,
   },
-  sectionTitle: {
-    ...textStyles.bodySemiBold,
+  fileBarLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  fileBarIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.md,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fileBarTextWrap: {
+    flex: 1,
+  },
+  fileBarAction: {
+    fontFamily: fontFamilies.laoBold,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.primary,
+  },
+  fileBarName: {
+    ...textStyles.caption,
+    fontSize: 11,
+    color: colors.textSubtle,
+  },
+  quickActionsBar: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  quickActionCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
+    alignItems: 'center',
+    gap: 6,
+    ...shadows.sm,
+  },
+  quickActionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickActionLabel: {
+    fontFamily: fontFamilies.laoSemiBold,
+    fontSize: 12,
+    lineHeight: 17,
     color: colors.textPrimary,
+  },
+  versionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: spacing.sm,
+  },
+  lastListItem: {
+    borderBottomWidth: 0,
+  },
+  versionTag: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.sm,
+    backgroundColor: colors.primaryLight,
+  },
+  versionTagText: {
+    fontFamily: fontFamilies.latinBold,
+    fontSize: 11,
+    color: colors.primary,
+  },
+  versionInfo: {
+    flex: 1,
+  },
+  versionDownloadBtn: {
+    padding: spacing.sm,
+    borderRadius: radii.sm,
+    backgroundColor: colors.primaryLight,
+  },
+  commentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: spacing.sm,
+  },
+  commentAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  commentAvatarText: {
+    fontFamily: fontFamilies.latinBold,
+    fontSize: 13,
+    color: colors.primary,
+  },
+  commentContent: {
+    flex: 1,
+  },
+  commentDeleteBtn: {
+    padding: spacing.xs,
+  },
+  listItemTitle: {
+    fontFamily: fontFamilies.laoSemiBold,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textPrimary,
+  },
+  commentBody: {
+    ...textStyles.body,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  emptyCommentsText: {
+    ...textStyles.caption,
+    fontSize: 13,
+    color: colors.textSubtle,
+    marginBottom: spacing.md,
+  },
+  commentComposer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    backgroundColor: colors.background,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  commentField: {
+    flex: 1,
+    fontFamily: fontFamilies.laoRegular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textPrimary,
+    minHeight: 38,
+    maxHeight: 100,
+    paddingVertical: 8,
+  },
+  commentSendBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  commentSendBtnDisabled: {
+    backgroundColor: colors.border,
+  },
+  mutedText: {
+    ...textStyles.caption,
+    fontSize: 12,
+    color: colors.textSubtle,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: colors.backdrop,
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    padding: spacing.lg,
+    maxHeight: '85%',
+    ...shadows.lg,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.base,
+  },
+  modalTitle: {
+    ...textStyles.h3,
+    fontSize: 17,
+    color: colors.textPrimary,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.pill,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetLoader: {
+    marginVertical: spacing.md,
   },
   fieldLabel: {
     fontFamily: fontFamilies.laoMedium,
@@ -880,7 +1430,7 @@ const styles = StyleSheet.create({
   },
   chip: {
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border,
@@ -945,8 +1495,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   signerItem: {
-    padding: 10,
-    borderRadius: radii.sm,
+    padding: 12,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.background,
@@ -958,7 +1508,7 @@ const styles = StyleSheet.create({
   signerName: {
     fontFamily: fontFamilies.laoSemiBold,
     fontSize: 14,
-    lineHeight: 22,
+    lineHeight: 20,
     color: colors.textPrimary,
   },
   signerNameActive: {
@@ -968,55 +1518,5 @@ const styles = StyleSheet.create({
     ...textStyles.caption,
     color: colors.textSubtle,
     marginTop: 2,
-  },
-  versionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    gap: spacing.sm,
-  },
-  versionInfo: {
-    flex: 1,
-  },
-  versionDownloadBtn: {
-    padding: spacing.sm,
-    borderRadius: radii.sm,
-    backgroundColor: colors.primaryLight,
-  },
-  commentRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    gap: spacing.sm,
-  },
-  commentContent: {
-    flex: 1,
-  },
-  commentDeleteBtn: {
-    padding: spacing.xs,
-  },
-  listItemTitle: {
-    fontFamily: fontFamilies.laoSemiBold,
-    fontSize: 13,
-    lineHeight: 20,
-    color: colors.textPrimary,
-  },
-  commentBody: {
-    ...textStyles.body,
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  mutedText: {
-    ...textStyles.caption,
-    fontSize: 13,
-    color: colors.textSubtle,
-  },
-  commentInput: {
-    marginTop: 10,
   },
 });

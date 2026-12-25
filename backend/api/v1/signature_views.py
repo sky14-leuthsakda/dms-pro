@@ -26,6 +26,8 @@ from signatures.services import signature_service
 from .serializers.signature_serializers import (
     DeclineSignatureActionSerializer,
     DocumentSignatureSerializer,
+    OrganizationStampPreviewResponseSerializer,
+    OrganizationStampPreviewSerializer,
     OrganizationStampSerializer,
     PersonalSignatureSerializer,
     SavedSignatureSerializer,
@@ -498,6 +500,43 @@ class PersonalSignatureImageAPIView(APIView):
         response['Content-Disposition'] = f'inline; filename="{filename}"'
         response['Cache-Control'] = 'private, no-store'
         return response
+
+
+class OrganizationStampPreviewAPIView(APIView):
+    """Preview circular background-removed stamp extraction without saving (CEO/Admin only)."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    @extend_schema(
+        tags=['Organization Stamps'],
+        summary='Preview circular stamp extraction (CEO/Admin)',
+        request=OrganizationStampPreviewSerializer,
+        responses={200: OrganizationStampPreviewResponseSerializer},
+    )
+    def post(self, request):
+        if not sig_policies.can_manage_stamps(request.user):
+            return _error_response(
+                'permission_denied',
+                'Only CEO or Admin users may manage organization stamps.',
+                status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = OrganizationStampPreviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            preview = signature_service.preview_circular_stamp_image(
+                user=request.user,
+                image_file=serializer.validated_data['image'],
+            )
+        except DjangoPermissionDenied as exc:
+            return _error_response('permission_denied', str(exc), status.HTTP_403_FORBIDDEN)
+        except DjangoValidationError as exc:
+            details = exc.message_dict if hasattr(exc, 'message_dict') else {'detail': exc.messages}
+            return _error_response('validation_error', 'Validation failed.', status.HTTP_400_BAD_REQUEST, details)
+
+        return Response(preview, status=status.HTTP_200_OK)
 
 
 class OrganizationStampListCreateAPIView(APIView):

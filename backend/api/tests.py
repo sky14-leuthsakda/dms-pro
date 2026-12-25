@@ -286,9 +286,13 @@ class ApiV1DocumentsTemplatesAndSignaturesTests(APITestCase):
         self.assertTrue(AuditLog.objects.filter(user=self.fin_emp, action='preview', document_id=doc_id).exists())
 
         # Soft delete & restore
-        self.assertEqual(self.client.delete(reverse('api_v1_document_detail', args=[doc_id])).status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.delete(reverse('api_v1_document_detail', args=[doc_id])).status_code, status.HTTP_200_OK
+        )
         self.assertEqual(self.client.get(reverse('api_v1_document_trash')).json()['count'], 1)
-        self.assertEqual(self.client.post(reverse('api_v1_document_restore', args=[doc_id])).status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.post(reverse('api_v1_document_restore', args=[doc_id])).status_code, status.HTTP_200_OK
+        )
 
     def test_templates_are_scoped_to_org_and_department(self):
         self._auth_as(self.hr_emp)
@@ -1280,8 +1284,48 @@ class ApiV1PersonalSignaturesAndStampsTests(APITestCase):
         self.assertEqual(hr_stamp_resp.status_code, status.HTTP_201_CREATED)
         hr_stamp_id = hr_stamp_resp.json()['id']
 
-        # CEO can create company stamp, read stamp image, and update/delete stamps
+        # CEO can preview circular extraction without creating a DB record, then create company stamp
+        self._auth_as(self.employee)
+        denied_preview = self.client.post(
+            reverse('api_v1_stamp_preview'),
+            {'image': SimpleUploadedFile('denied.png', stamp_png, content_type='image/png')},
+            format='multipart',
+        )
+        self.assertEqual(denied_preview.status_code, status.HTTP_403_FORBIDDEN)
+
         self._auth_as(self.ceo)
+        stamp_count_before = OrganizationStamp.objects.count()
+        preview_resp = self.client.post(
+            reverse('api_v1_stamp_preview'),
+            {'image': SimpleUploadedFile('preview.png', stamp_png, content_type='image/png')},
+            format='multipart',
+        )
+        self.assertEqual(preview_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(OrganizationStamp.objects.count(), stamp_count_before)
+        preview_data = preview_resp.json()
+        self.assertTrue(preview_data['previewDataUrl'].startswith('data:image/png;base64,'))
+        self.assertEqual(preview_data['width'], preview_data['height'])
+        decoded_preview = base64.b64decode(preview_data['previewDataUrl'].split(',', 1)[1])
+        with Image.open(io.BytesIO(decoded_preview)) as preview_img:
+            self.assertEqual(preview_img.getpixel((0, 0))[3], 0)
+            self.assertGreater(
+                preview_img.getpixel((preview_img.width // 2, preview_img.height // 2))[0],
+                180,
+            )
+
+        blank_preview = self.client.post(
+            reverse('api_v1_stamp_preview'),
+            {
+                'image': SimpleUploadedFile(
+                    'blank.png',
+                    _make_png_bytes((255, 255, 255), size=(64, 64)),
+                    content_type='image/png',
+                )
+            },
+            format='multipart',
+        )
+        self.assertEqual(blank_preview.status_code, status.HTTP_400_BAD_REQUEST)
+
         company_stamp_resp = self.client.post(
             reverse('api_v1_stamp_list'),
             {
@@ -1296,7 +1340,14 @@ class ApiV1PersonalSignaturesAndStampsTests(APITestCase):
 
         stamp_img = self.client.get(reverse('api_v1_stamp_image', args=[company_stamp_id]))
         self.assertEqual(stamp_img.status_code, status.HTTP_200_OK)
-        self.assertEqual(stamp_img.content, stamp_png)
+        with Image.open(io.BytesIO(stamp_img.content)) as processed_stamp:
+            self.assertEqual(processed_stamp.format, 'PNG')
+            self.assertEqual(processed_stamp.mode, 'RGBA')
+            self.assertEqual(processed_stamp.width, processed_stamp.height)
+            self.assertEqual(processed_stamp.getpixel((0, 0))[3], 0)
+            center_px = processed_stamp.getpixel((processed_stamp.width // 2, processed_stamp.height // 2))
+            self.assertGreater(center_px[3], 200)
+            self.assertGreater(center_px[0], 180)
 
         # CEO creates a personal signature and signs a Finance document
         ceo_sig_resp = self.client.post(

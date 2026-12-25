@@ -1,5 +1,7 @@
 import { Alert, Platform } from 'react-native';
 
+export type DialogIconType = 'info' | 'warning' | 'trash' | 'logout' | 'success';
+
 export interface DialogRequest {
   kind: 'alert' | 'confirm';
   title: string;
@@ -7,6 +9,7 @@ export interface DialogRequest {
   confirmText: string;
   cancelText?: string;
   destructive?: boolean;
+  icon?: DialogIconType;
   onConfirm?: () => void;
 }
 
@@ -24,13 +27,36 @@ export const registerDialogPresenter = (presenter: DialogPresenter | null): void
   activePresenter = presenter;
 };
 
-export const showAlert = (title: string, message: string, onOk?: () => void): void => {
+const resolveDefaultAlertIcon = (title: string): DialogIconType => {
+  const normalized = title.trim();
+  if (normalized.startsWith('ສຳເລັດ')) {
+    return 'success';
+  }
+  if (
+    normalized.includes('ຜິດພາດ') ||
+    normalized.includes('ບໍ່ສຳເລັດ') ||
+    normalized.includes('ແຈ້ງເຕືອນ') ||
+    normalized.includes('ຂໍ້ມູນບໍ່ຖືກຕ້ອງ') ||
+    normalized.includes('ບໍ່ອະນຸຍາດ')
+  ) {
+    return 'warning';
+  }
+  return 'info';
+};
+
+export const showAlert = (
+  title: string,
+  message: string,
+  onOk?: () => void,
+  icon?: DialogIconType
+): void => {
   if (activePresenter) {
     activePresenter({
       kind: 'alert',
       title,
       message,
       confirmText: 'ຕົກລົງ',
+      icon: icon ?? resolveDefaultAlertIcon(title),
       onConfirm: onOk,
     });
     return;
@@ -51,7 +77,8 @@ export const showConfirm = (
   message: string,
   confirmText: string,
   onConfirm: () => void,
-  destructive = false
+  destructive = false,
+  icon?: DialogIconType
 ): void => {
   if (activePresenter) {
     activePresenter({
@@ -61,6 +88,7 @@ export const showConfirm = (
       confirmText,
       cancelText: 'ຍົກເລີກ',
       destructive,
+      icon,
       onConfirm,
     });
     return;

@@ -461,12 +461,13 @@ const styles = StyleSheet.create({
   },
   previewThumb: {
     width: 48,
-    height: 36,
-    borderRadius: radii.sm,
-    backgroundColor: colors.background,
+    height: 48,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
+    padding: 2,
   },
   previewImage: {
     width: 48,

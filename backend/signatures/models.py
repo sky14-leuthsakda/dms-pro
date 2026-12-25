@@ -28,8 +28,8 @@ class OrganizationStamp(models.Model):
     """Stores official department and company stamp images managed by CEO/Admin."""
 
     STAMP_TYPE_CHOICES = [
-        ('department', 'ຕາຈຳພະແນກ (Department Stamp)'),
-        ('company', 'ຕາຈຳບໍລິສັດ (Company Stamp)'),
+        ('department', 'ຕາຈຳພະແນກ'),
+        ('company', 'ຕາຈຳບໍລິສັດ'),
     ]
 
     name = models.CharField(max_length=150)
