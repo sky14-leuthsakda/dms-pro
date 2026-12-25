@@ -29,3 +29,6 @@ project-excludes = [
     "**/__pycache__",
     "**/migrations",
 ]
+
+[tool.pyrefly.errors]
+untyped-import = "ignore"

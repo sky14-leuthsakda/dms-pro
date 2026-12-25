@@ -7,7 +7,7 @@ from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from reportlab.pdfgen import canvas
 
 from accounts.models import Department, UserProfile
@@ -33,12 +33,46 @@ def _build_pdf_bytes(title, lines):
 
 
 def _build_png_bytes(label, border_rgb, bg_rgba=(255, 255, 255, 0), size=(320, 120)):
-    """Generate a valid RGBA PNG image for demo personal signatures and organization stamps."""
+    """Generate a valid RGBA PNG image for demo personal signatures."""
     image = Image.new('RGBA', size, bg_rgba)
     draw = ImageDraw.Draw(image)
     draw.rectangle([4, 4, size[0] - 5, size[1] - 5], outline=border_rgb + (255,), width=4)
     draw.line([(24, size[1] - 32), (size[0] - 24, size[1] - 32)], fill=border_rgb + (255,), width=2)
     draw.text((24, 24), label, fill=border_rgb + (255,))
+    buffer = io.BytesIO()
+    image.save(buffer, format='PNG')
+    return buffer.getvalue()
+
+
+def _build_circular_stamp_bytes(title, subtitle, ink_rgb, size=280):
+    """Generate a transparent circular double-ring seal PNG in classic red or blue ink."""
+    image = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    ink = ink_rgb + (255,)
+    soft_ink = ink_rgb + (220,)
+
+    draw.ellipse([8, 8, size - 9, size - 9], outline=ink, width=6)
+    draw.ellipse([20, 20, size - 21, size - 21], outline=ink, width=2)
+    draw.ellipse([64, 64, size - 65, size - 65], outline=soft_ink, width=2)
+
+    cx = size // 2
+    cy = size // 2
+    draw.line([(36, cy - 22), (size - 36, cy - 22)], fill=soft_ink, width=2)
+    draw.line([(36, cy + 22), (size - 36, cy + 22)], fill=soft_ink, width=2)
+
+    title_font = ImageFont.load_default(size=22)
+    sub_font = ImageFont.load_default(size=16)
+
+    title_box = draw.textbbox((0, 0), title, font=title_font)
+    title_w = title_box[2] - title_box[0]
+    title_h = title_box[3] - title_box[1]
+    draw.text((cx - title_w // 2, cy - title_h // 2 - 3), title, fill=ink, font=title_font)
+
+    sub_box = draw.textbbox((0, 0), subtitle, font=sub_font)
+    sub_w = sub_box[2] - sub_box[0]
+    draw.text((cx - sub_w // 2, 34), subtitle, fill=ink, font=sub_font)
+    draw.text((cx - sub_w // 2, size - 54), '* VERIFIED *', fill=ink, font=sub_font)
+
     buffer = io.BytesIO()
     image.save(buffer, format='PNG')
     return buffer.getvalue()
@@ -304,7 +338,7 @@ class Command(BaseCommand):
             )
 
         if ceo_user and not OrganizationStamp.objects.filter(stamp_type='company', name='ຕາປະທັບບໍລິສັດ SkyDocs').exists():
-            stamp_png = _build_png_bytes('SKYDOCS OFFICIAL', (220, 38, 38), size=(260, 260))
+            stamp_png = _build_circular_stamp_bytes('SKYDOCS', 'COMPANY SEAL', (220, 38, 38))
             OrganizationStamp.objects.create(
                 name='ຕາປະທັບບໍລິສັດ SkyDocs',
                 stamp_type='company',
@@ -315,7 +349,7 @@ class Command(BaseCommand):
             )
 
         if ceo_user and not OrganizationStamp.objects.filter(stamp_type='department', department=departments['IT']).exists():
-            dept_stamp_png = _build_png_bytes('IT DEPT APPROVED', (37, 99, 235), size=(260, 260))
+            dept_stamp_png = _build_circular_stamp_bytes('IT DEPT', 'APPROVED SEAL', (37, 99, 235))
             OrganizationStamp.objects.create(
                 name='ຕາປະທັບພະແນກໄອທີ',
                 stamp_type='department',

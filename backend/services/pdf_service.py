@@ -126,7 +126,7 @@ def stamp_signature_on_pdf(doc_file, signature, verify_url=''):
     c.drawString(40, height - 45, "CERTIFICATE OF DIGITAL SIGNATURE")
     c.setFont("Helvetica", 10)
     c.setFillColor(colors.HexColor("#94a3b8"))
-    c.drawString(40, height - 65, "Enterprise Document Management & Authenticity Audit Trail — DMS Pro")
+    c.drawString(40, height - 65, "Enterprise Document Management & Authenticity Audit Trail — SkyDocs")
 
     # Security Badge Box (Top Right)
     c.setStrokeColor(colors.HexColor("#10b981"))
@@ -281,21 +281,21 @@ def stamp_signature_on_pdf(doc_file, signature, verify_url=''):
         c.setFont("Helvetica-Bold", 9)
         c.drawString(185, stamp_box_bottom + 36, "Verified Official Seal")
 
-        stamp_preview_x = width - 210
-        stamp_preview_y = stamp_box_bottom + 15
+        stamp_center_x = width - 140
+        stamp_center_y = stamp_box_bottom + 67.5
         c.setStrokeColor(colors.HexColor("#cbd5e1"))
-        c.setFillColor(colors.white)
-        c.roundRect(stamp_preview_x, stamp_preview_y, 140, 105, 4, fill=1, stroke=1)
+        c.setFillColor(colors.HexColor("#f8fafc"))
+        c.circle(stamp_center_x, stamp_center_y, 48, fill=1, stroke=1)
 
         try:
             stamp_temp = _decode_data_url_to_png_buffer(stamp_image_data)
             if stamp_temp is not None:
                 c.drawImage(
                     ImageReader(stamp_temp),
-                    stamp_preview_x + 10,
-                    stamp_preview_y + 10,
-                    width=120,
-                    height=85,
+                    stamp_center_x - 44,
+                    stamp_center_y - 44,
+                    width=88,
+                    height=88,
                     mask='auto',
                     preserveAspectRatio=True,
                 )

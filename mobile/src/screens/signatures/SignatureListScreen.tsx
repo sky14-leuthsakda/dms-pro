@@ -16,18 +16,34 @@ import {
 } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { PenTool, Clock, XCircle, CheckCircle2 } from 'lucide-react-native';
+import {
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  FileText,
+  MessageSquare,
+  PenTool,
+  XCircle,
+} from 'lucide-react-native';
 import { Button } from '../../components/common/Button';
 import { Input } from '../../components/common/Input';
+import {
+  SignatureRequestStepper,
+  SignatureRoadmapEmptyGuide,
+} from '../../components/signatures/SignatureWorkflowTimeline';
 import { signaturesApi } from '../../services/api/signatures.api';
 import { extractApiErrorMessage } from '../../services/api/client';
 import { showAlert } from '../../services/alertHelper';
 import type { SignatureRequest } from '../../types/document';
-import type {
-  AppTabParamList,
-  RootStackParamList,
-} from '../../navigation/types';
-import { colors, fontFamilies, radii, spacing, textStyles } from '../../theme';
+import type { AppTabParamList, RootStackParamList } from '../../navigation/types';
+import {
+  colors,
+  fontFamilies,
+  radii,
+  shadows,
+  spacing,
+  textStyles,
+} from '../../theme';
 
 type SignatureListNavProp = CompositeNavigationProp<
   BottomTabNavigationProp<AppTabParamList, 'SignaturesTab'>,
@@ -81,7 +97,9 @@ export const SignatureListScreen = () => {
         if (!append) {
           setItems([]);
         }
-        setErrorMessage(extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍການຄຳຂໍເຊັນໄດ້'));
+        setErrorMessage(
+          extractApiErrorMessage(error, 'ບໍ່ສາມາດໂຫຼດລາຍການຄຳຂໍເຊັນໄດ້')
+        );
       } finally {
         if (seq === requestSeqRef.current) {
           setLoading(false);
@@ -97,20 +115,26 @@ export const SignatureListScreen = () => {
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
-      loadSignatures(1, false);
+      void loadSignatures(1, false);
     }, [loadSignatures])
   );
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadSignatures(1, false);
+    void loadSignatures(1, false);
   };
 
   const onEndReached = () => {
-    if (!loadingMoreRef.current && !loadingMore && hasNextPage && !loading && !refreshing) {
+    if (
+      !loadingMoreRef.current &&
+      !loadingMore &&
+      hasNextPage &&
+      !loading &&
+      !refreshing
+    ) {
       loadingMoreRef.current = true;
       setLoadingMore(true);
-      loadSignatures(page + 1, true);
+      void loadSignatures(page + 1, true);
     }
   };
 
@@ -123,11 +147,14 @@ export const SignatureListScreen = () => {
     if (!declineTarget) return;
     setDeclining(true);
     try {
-      await signaturesApi.declineSignature(declineTarget.id, declineReason.trim());
+      await signaturesApi.declineSignature(
+        declineTarget.id,
+        declineReason.trim()
+      );
       setDeclineTarget(null);
       setDeclineReason('');
       showAlert('ສຳເລັດ', 'ປະຕິເສດຄຳຂໍເຊັນແລ້ວ');
-      loadSignatures(1, false);
+      void loadSignatures(1, false);
     } catch (error: unknown) {
       showAlert('ຜິດພາດ', extractApiErrorMessage(error, 'ບໍ່ສາມາດປະຕິເສດໄດ້'));
     } finally {
@@ -168,23 +195,44 @@ export const SignatureListScreen = () => {
 
   return (
     <View style={styles.container}>
-      <View style={styles.tabsRow}>
-        <TouchableOpacity
-          style={[styles.tabButton, activeTab === 'pending' && styles.tabButtonActive]}
-          onPress={() => setActiveTab('pending')}
-        >
-          <Text style={[styles.tabText, activeTab === 'pending' && styles.tabTextActive]}>
-            ລໍຖ້າຂ້ອຍເຊັນ
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tabButton, activeTab === 'sent' && styles.tabButtonActive]}
-          onPress={() => setActiveTab('sent')}
-        >
-          <Text style={[styles.tabText, activeTab === 'sent' && styles.tabTextActive]}>
-            ທີ່ຂ້ອຍສົ່ງໄປ
-          </Text>
-        </TouchableOpacity>
+      {/* Segmented Pill Switcher */}
+      <View style={styles.tabsHeader}>
+        <View style={styles.segmentedTrack}>
+          <TouchableOpacity
+            style={[
+              styles.segmentBtn,
+              activeTab === 'pending' && styles.segmentBtnActive,
+            ]}
+            onPress={() => setActiveTab('pending')}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                activeTab === 'pending' && styles.segmentTextActive,
+              ]}
+            >
+              ລໍຖ້າຂ້ອຍເຊັນ
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.segmentBtn,
+              activeTab === 'sent' && styles.segmentBtnActive,
+            ]}
+            onPress={() => setActiveTab('sent')}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                activeTab === 'sent' && styles.segmentTextActive,
+              ]}
+            >
+              ທີ່ຂ້ອຍສົ່ງໄປ
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (
@@ -198,7 +246,7 @@ export const SignatureListScreen = () => {
             title="ລອງໃໝ່"
             onPress={() => {
               setLoading(true);
-              loadSignatures(1, false);
+              void loadSignatures(1, false);
             }}
           />
         </View>
@@ -206,43 +254,76 @@ export const SignatureListScreen = () => {
         <FlatList
           data={items}
           keyExtractor={(item) => item.id.toString()}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
           onEndReached={onEndReached}
           onEndReachedThreshold={0.4}
           contentContainerStyle={styles.list}
           ListFooterComponent={
             loadingMore ? (
-              <ActivityIndicator size="small" color={colors.primary} style={styles.footerLoader} />
+              <ActivityIndicator
+                size="small"
+                color={colors.primary}
+                style={styles.footerLoader}
+              />
             ) : undefined
           }
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={styles.emptyText}>
-                {activeTab === 'pending' ? 'ບໍ່ມີເອກະສານລໍຖ້າເຊັນ' : 'ຍັງບໍ່ມີຄຳຂໍທີ່ສົ່ງໄປ'}
-              </Text>
-            </View>
+            <SignatureRoadmapEmptyGuide
+              mode={activeTab}
+              onGoDocuments={() => navigation.navigate('DocumentsTab')}
+            />
           }
           renderItem={({ item }) => {
-            const requesterName = item.requester?.fullName || item.requester?.username || '-';
-            const assigneeName = item.assignedTo?.fullName || item.assignedTo?.username || '-';
-            const dateLabel = new Date(item.createdAt).toLocaleDateString('lo-LA');
+            const requesterName =
+              item.requester?.fullName || item.requester?.username || '-';
+            const assigneeName =
+              item.assignedTo?.fullName || item.assignedTo?.username || '-';
+            const createdDate = new Date(item.createdAt).toLocaleDateString('lo-LA');
+            const completedDate = item.completedAt
+              ? new Date(item.completedAt).toLocaleDateString('lo-LA')
+              : null;
 
             return (
               <View style={styles.card}>
-                <View style={styles.header}>
-                  <Text style={styles.title}>{item.document.title}</Text>
-                  <Text style={styles.docNo}>
-                    {activeTab === 'pending'
-                      ? `ຜູ້ຂໍ: ${requesterName} • ${dateLabel}`
-                      : `ສົ່ງເຖິງ: ${assigneeName} • ${dateLabel}`}
-                  </Text>
-                </View>
+                {/* Document Header Row (tap to preview document details) */}
+                <TouchableOpacity
+                  style={styles.cardHeaderRow}
+                  onPress={() =>
+                    navigation.navigate('DocumentDetail', { id: item.document.id })
+                  }
+                  activeOpacity={0.75}
+                >
+                  <View style={styles.docIconWrap}>
+                    <FileText size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.docTitleWrap}>
+                    <Text style={styles.title} numberOfLines={2}>
+                      {item.document.title}
+                    </Text>
+                    <View style={styles.badgeLine}>{renderStatusBadge(item)}</View>
+                  </View>
+                  <ChevronRight size={18} color={colors.textMuted} />
+                </TouchableOpacity>
 
-                {renderStatusBadge(item)}
+                {/* Step 1 -> Step 2 -> Step 3 Timeline Track */}
+                <SignatureRequestStepper
+                  status={item.status}
+                  requesterName={requesterName}
+                  assigneeName={assigneeName}
+                  createdDate={createdDate}
+                  completedDate={completedDate}
+                />
 
-                {Boolean(item.message) && <Text style={styles.message}>{item.message}</Text>}
+                {Boolean(item.message) && (
+                  <View style={styles.messageBox}>
+                    <MessageSquare size={14} color={colors.textSubtle} />
+                    <Text style={styles.message}>{item.message}</Text>
+                  </View>
+                )}
 
-                {activeTab === 'pending' && item.status === 'pending' && (
+                {activeTab === 'pending' && item.status === 'pending' ? (
                   <View style={styles.actionsRow}>
                     <TouchableOpacity
                       style={styles.declineBtn}
@@ -268,6 +349,17 @@ export const SignatureListScreen = () => {
                       <Text style={styles.signBtnText}>ເຊັນເອກະສານ</Text>
                     </TouchableOpacity>
                   </View>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.detailShortcutBtn}
+                    onPress={() =>
+                      navigation.navigate('DocumentDetail', { id: item.document.id })
+                    }
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.detailShortcutText}>ເບິ່ງລາຍລະອຽດເອກະສານ</Text>
+                    <ChevronRight size={15} color={colors.primary} />
+                  </TouchableOpacity>
                 )}
               </View>
             );
@@ -291,8 +383,8 @@ export const SignatureListScreen = () => {
             </Text>
 
             <Input
-              label="ເຫດຜົນການປະຕິເສດ (ທາງເລືອກ)"
-              placeholder="ລະບຸເຫດຜົນເຖິງຜູ້ສົ່ງຄຳຂໍ..."
+              label="ເຫດຜົນການປະຕິເສດ"
+              placeholder="ລະບຸເຫດຜົນເຖິງຜູ້ສົ່ງຄຳຂໍ ຖ້າມີ..."
               value={declineReason}
               onChangeText={setDeclineReason}
               multiline
@@ -326,32 +418,40 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  tabsRow: {
-    flexDirection: 'row',
-    padding: spacing.base,
-    paddingBottom: spacing.sm,
-    gap: spacing.sm,
-  },
-  tabButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: radii.sm,
+  tabsHeader: {
     backgroundColor: colors.surface,
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  segmentedTrack: {
+    flexDirection: 'row',
+    backgroundColor: colors.background,
+    borderRadius: radii.pill,
+    padding: 4,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: radii.pill,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  tabButtonActive: {
+  segmentBtnActive: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
+    ...shadows.sm,
   },
-  tabText: {
-    fontFamily: fontFamilies.laoSemiBold,
-    fontSize: 14,
-    lineHeight: 22,
+  segmentText: {
+    fontFamily: fontFamilies.laoMedium,
+    fontSize: 13,
+    lineHeight: 20,
     color: colors.textSubtle,
   },
-  tabTextActive: {
+  segmentTextActive: {
+    fontFamily: fontFamilies.laoBold,
     color: colors.onPrimary,
   },
   list: {
@@ -363,11 +463,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
-  },
-  emptyText: {
-    ...textStyles.body,
-    fontSize: 14,
-    color: colors.textSubtle,
   },
   errorText: {
     ...textStyles.body,
@@ -381,44 +476,69 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
     padding: spacing.base,
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: spacing.md,
+    ...shadows.sm,
   },
-  header: {
-    marginBottom: spacing.sm,
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  docIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  docTitleWrap: {
+    flex: 1,
+    gap: 6,
   },
   title: {
     ...textStyles.bodySemiBold,
-    fontSize: 16,
+    fontSize: 15,
+    lineHeight: 22,
     color: colors.textPrimary,
   },
-  docNo: {
-    ...textStyles.caption,
-    color: colors.textSubtle,
-    marginTop: spacing.xs,
+  badgeLine: {
+    flexDirection: 'row',
   },
   statusBadge: {
     flexDirection: 'row',
     alignSelf: 'flex-start',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.sm,
-    marginBottom: 10,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
   },
   statusText: {
     ...textStyles.badge,
-    fontSize: 12,
+    fontSize: 11,
+  },
+  messageBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
   },
   message: {
     ...textStyles.body,
     fontSize: 13,
+    lineHeight: 19,
     color: colors.textSecondary,
-    marginBottom: spacing.md,
+    flex: 1,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -431,13 +551,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    borderRadius: radii.sm,
+    borderRadius: radii.md,
   },
   declineBtnText: {
     fontFamily: fontFamilies.laoSemiBold,
     color: colors.danger,
     fontSize: 14,
-    lineHeight: 22,
+    lineHeight: 20,
   },
   signBtn: {
     flex: 2,
@@ -446,14 +566,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    borderRadius: radii.sm,
+    borderRadius: radii.md,
     gap: spacing.sm,
   },
   signBtnText: {
     fontFamily: fontFamilies.laoSemiBold,
     color: colors.onPrimary,
     fontSize: 14,
-    lineHeight: 22,
+    lineHeight: 20,
+  },
+  detailShortcutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 9,
+    borderRadius: radii.md,
+    backgroundColor: colors.primaryLight,
+  },
+  detailShortcutText: {
+    fontFamily: fontFamilies.laoSemiBold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.primary,
   },
   modalOverlay: {
     flex: 1,
@@ -466,8 +601,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: colors.text,
-    opacity: 0.45,
+    backgroundColor: colors.backdrop,
   },
   modalCard: {
     backgroundColor: colors.surface,
@@ -475,6 +609,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: colors.border,
+    ...shadows.lg,
   },
   modalTitle: {
     ...textStyles.h3,

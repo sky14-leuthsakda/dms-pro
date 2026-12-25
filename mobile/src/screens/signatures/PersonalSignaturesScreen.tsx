@@ -303,7 +303,8 @@ export const PersonalSignaturesScreen = () => {
           }
         })();
       },
-      true
+      true,
+      'trash'
     );
   };
 

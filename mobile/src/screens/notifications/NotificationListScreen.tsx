@@ -201,8 +201,37 @@ export const NotificationListScreen = () => {
             ) : undefined
           }
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={styles.emptyText}>ບໍ່ມີການແຈ້ງເຕືອນ</Text>
+            <View style={styles.emptyWrap}>
+              <View style={styles.emptyIllustration}>
+                <View style={styles.emptyHaloOuter}>
+                  <View style={styles.emptyHaloInner}>
+                    <Bell size={46} color={colors.primary} style={styles.emptyBellShadow} />
+                  </View>
+                </View>
+                <View style={styles.emptyDecorDotTop} />
+                <View style={styles.emptyDecorDotBottom} />
+              </View>
+
+              <Text style={styles.emptyTitle}>
+                {unreadOnly ? 'ອ່ານຄົບທຸກລາຍການແລ້ວ' : 'ຍັງບໍ່ມີການແຈ້ງເຕືອນ'}
+              </Text>
+              <Text style={styles.emptyDesc}>
+                {unreadOnly
+                  ? 'ທ່ານໄດ້ກວດສອບການແຈ້ງເຕືອນທັງໝົດແລ້ວ ບໍ່ມີລາຍການຄ້າງໃນຕອນນີ້'
+                  : 'ເມື່ອມີຄຳຮ້ອງຂໍລາຍເຊັນ ຫຼື ການອັບເດດເອກະສານໃໝ່ ລະບົບຈະແຈ້ງເຕືອນໃຫ້ທ່ານທີ່ນີ້'}
+              </Text>
+
+              {unreadOnly && (
+                <TouchableOpacity
+                  style={styles.emptyActionBtn}
+                  onPress={() => setUnreadOnly(false)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.emptyActionText}>
+                    ເບິ່ງການແຈ້ງເຕືອນທັງໝົດ
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           }
           renderItem={({ item }) => (
@@ -290,10 +319,93 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.xl,
   },
-  emptyText: {
+  emptyWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xxl,
+  },
+  emptyIllustration: {
+    width: 152,
+    height: 152,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
+  emptyHaloOuter: {
+    width: 136,
+    height: 136,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.border,
+    opacity: 0.65,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyHaloInner: {
+    width: 96,
+    height: 96,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyBellShadow: {
+    opacity: 0.28,
+  },
+  emptyDecorDotTop: {
+    position: 'absolute',
+    top: 12,
+    right: 16,
+    width: 12,
+    height: 12,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  emptyDecorDotBottom: {
+    position: 'absolute',
+    bottom: 16,
+    left: 14,
+    width: 9,
+    height: 9,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primaryLight,
+    opacity: 0.85,
+  },
+  emptyTitle: {
+    ...textStyles.h3,
+    color: colors.textPrimary,
+    textAlign: 'center',
+    marginBottom: spacing.xs,
+  },
+  emptyDesc: {
     ...textStyles.body,
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 20,
     color: colors.textSubtle,
+    textAlign: 'center',
+    maxWidth: 280,
+  },
+  emptyActionBtn: {
+    marginTop: spacing.base,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  emptyActionText: {
+    fontFamily: fontFamilies.laoSemiBold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.primary,
   },
   errorText: {
     ...textStyles.body,

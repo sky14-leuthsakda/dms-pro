@@ -159,6 +159,27 @@ class OrganizationStampSerializer(serializers.ModelSerializer):
         return request.build_absolute_uri(path) if request else path
 
 
+class OrganizationStampPreviewSerializer(serializers.Serializer):
+    """Validate an uploaded image for live circular stamp extraction preview."""
+
+    image = serializers.ImageField(required=True, write_only=True)
+
+    def validate_image(self, value):
+        try:
+            validate_image_file(value, max_size=5 * 1024 * 1024)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages)
+        return value
+
+
+class OrganizationStampPreviewResponseSerializer(serializers.Serializer):
+    """Response payload returning the extracted transparent circular PNG preview."""
+
+    previewDataUrl = serializers.CharField(read_only=True)
+    width = serializers.IntegerField(read_only=True)
+    height = serializers.IntegerField(read_only=True)
+
+
 class SignatureRequestSerializer(serializers.ModelSerializer):
     """Serialize workflow signature requests for inbox and sent queues."""
 

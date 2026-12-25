@@ -402,7 +402,8 @@ export const ProfileScreen = () => {
       () => {
         void logout();
       },
-      true
+      true,
+      'logout'
     );
   };
 

@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { AlertTriangle, Info } from 'lucide-react-native';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  LogOut,
+  Trash2,
+} from 'lucide-react-native';
 import {
   registerDialogPresenter,
   type DialogRequest,
@@ -37,6 +43,29 @@ export const AppDialogHost: React.FC = () => {
 
   const isConfirm = activeDialog.kind === 'confirm';
   const isDestructive = Boolean(activeDialog.destructive);
+  const iconType = activeDialog.icon ?? (isDestructive ? 'warning' : 'info');
+
+  const badgeBgColor =
+    iconType === 'success'
+      ? colors.successLight
+      : iconType === 'info'
+        ? colors.primaryLight
+        : colors.dangerLight;
+
+  const renderIcon = () => {
+    switch (iconType) {
+      case 'trash':
+        return <Trash2 size={26} color={colors.danger} />;
+      case 'logout':
+        return <LogOut size={26} color={colors.danger} />;
+      case 'success':
+        return <CheckCircle2 size={28} color={colors.success} />;
+      case 'warning':
+        return <AlertTriangle size={26} color={colors.danger} />;
+      default:
+        return <Info size={26} color={colors.primary} />;
+    }
+  };
 
   return (
     <Modal
@@ -56,21 +85,8 @@ export const AppDialogHost: React.FC = () => {
           accessibilityLabel="ປິດກ່ອງຂໍ້ຄວາມ"
         />
         <View style={styles.card}>
-          <View
-            style={[
-              styles.iconBadge,
-              {
-                backgroundColor: isDestructive
-                  ? colors.dangerLight
-                  : colors.primaryLight,
-              },
-            ]}
-          >
-            {isDestructive ? (
-              <AlertTriangle size={22} color={colors.danger} />
-            ) : (
-              <Info size={22} color={colors.primary} />
-            )}
+          <View style={[styles.iconBadge, { backgroundColor: badgeBgColor }]}>
+            {renderIcon()}
           </View>
 
           <Text style={styles.title}>{activeDialog.title}</Text>
@@ -119,13 +135,14 @@ const styles = StyleSheet.create({
     maxWidth: 360,
     backgroundColor: colors.surface,
     borderRadius: radii.xl,
-    padding: spacing.lg,
+    padding: spacing.xl,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: 'center',
   },
   iconBadge: {
-    width: 44,
-    height: 44,
+    width: 56,
+    height: 56,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -134,14 +151,17 @@ const styles = StyleSheet.create({
   title: {
     ...textStyles.h3,
     color: colors.textPrimary,
+    textAlign: 'center',
     marginBottom: spacing.xs,
   },
   message: {
     ...textStyles.body,
     color: colors.textSecondary,
+    textAlign: 'center',
     marginBottom: spacing.lg,
   },
   actions: {
+    width: '100%',
     flexDirection: 'row',
     gap: spacing.sm,
   },

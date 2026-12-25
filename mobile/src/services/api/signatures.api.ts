@@ -47,6 +47,12 @@ export interface UpdateStampPayload {
   isActive?: boolean;
 }
 
+export interface StampPreviewResponse {
+  previewDataUrl: string;
+  width: number;
+  height: number;
+}
+
 export const signaturesApi = {
   async getPendingSignatures(page?: number): Promise<PaginatedResponse<SignatureRequest>> {
     const response = await apiClient.get<PaginatedResponse<SignatureRequest>>('/signatures/pending/', {
@@ -151,6 +157,14 @@ export const signaturesApi = {
     const response = await apiClient.get<PaginatedResponse<OrganizationStamp>>(
       '/signatures/stamps/',
       { params: cleanParams }
+    );
+    return response.data;
+  },
+
+  async previewStampImage(formData: FormData): Promise<StampPreviewResponse> {
+    const response = await apiClient.post<StampPreviewResponse>(
+      '/signatures/stamps/preview/',
+      formData
     );
     return response.data;
   },
